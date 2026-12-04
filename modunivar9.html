@@ -1,0 +1,3003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StatApp — Statistical Analysis</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jstat@1.9.6/dist/jstat.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/dist/papaparse.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+
+<style>
+  body { background:#f4f6f9; font-family: 'Segoe UI', Roboto, sans-serif; }
+  #sidebar {
+    position: fixed; top:0; left:0; bottom:0; width: 250px;
+    background: #2c3e50; color:#ecf0f1; overflow-y:auto; padding-top: 10px; z-index: 100;
+    transition: transform .25s ease;
+  }
+  #sidebar h5 { color:#1abc9c; padding: 10px 15px 5px; font-size:.85rem; text-transform:uppercase; letter-spacing:1px; }
+  #sidebar .nav-link { color:#bdc3c7; padding: 8px 15px; border-radius: 0; font-size:.9rem; }
+  #sidebar .nav-link:hover { background:#34495e; color:#fff; }
+  #sidebar .nav-link.active { background:#1abc9c; color:#fff; }
+  #main { margin-left: 250px; padding: 20px; transition: margin-left .25s ease; }
+  .card { border:none; box-shadow: 0 2px 8px rgba(0,0,0,.08); border-radius: 8px; }
+  .card-header { background:#fff; border-bottom: 2px solid #1abc9c; font-weight: 600; color:#2c3e50; }
+  .section { display:none; }
+  .section.active { display:block; }
+  .table-sm td, .table-sm th { padding: .25rem .4rem; font-size:.85rem; }
+  .editable-cell { background:#fffbe6; cursor: text; }
+  .output-box { background:#fafafa; border:1px solid #e0e0e0; border-radius:6px; padding:10px; font-family: 'Consolas', monospace; font-size:.85rem; white-space:pre-wrap; max-height: 350px; overflow:auto;}
+  .stat-highlight { background:#e8f8f5; border-left:4px solid #1abc9c; padding:8px 12px; margin:6px 0; border-radius:4px; font-size:.9rem;}
+  .small-label { font-size:.8rem; color:#7f8c8d; }
+  #topbar { background:#fff; padding:8px 20px; box-shadow:0 2px 4px rgba(0,0,0,.05); position:sticky; top:0; z-index:50; margin-left:250px; transition: margin-left .25s ease;}
+  .plot-container { width:100%; min-height:400px; }
+  .file-input-wrap { display: flex; align-items: center; gap: 8px; }
+  .file-input-wrap input[type=file] { display: none; }
+  .file-input-btn {
+    background: #1abc9c; color: #fff; border: none;
+    padding: 6px 14px; border-radius: 4px; font-size: .85rem;
+    cursor: pointer; white-space: nowrap;
+  }
+  .file-input-btn:hover { background: #16a085; }
+  .file-input-label {
+    font-size: .82rem; color: #7f8c8d;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    max-width: 240px;
+  }
+  .override-row { display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid #f0f0f0; }
+  .override-row:last-child { border-bottom:none; }
+  .override-row label { cursor:pointer; margin:0; flex:1; }
+  .summary-table th {
+    background:#2c3e50 !important; color:#fff !important;
+    font-size:.78rem; text-align:center; font-weight:600;
+    white-space:nowrap;
+  }
+  .summary-table td { font-size:.85rem; vertical-align:middle; }
+  .summary-table td.num { font-family:'Consolas','Courier New',monospace; text-align:right; }
+  .summary-table tbody tr:hover { background:#f0f9f7; }
+  .summary-group-cell {
+    background:#e8f8f5; font-weight:600; text-align:center; vertical-align:middle;
+    border-right:2px solid #1abc9c;
+  }
+  #sum_dati { white-space: normal; padding:0; background:transparent; border:none; }
+
+  body.sidebar-hidden #sidebar { transform: translateX(-250px); }
+  body.sidebar-hidden #main    { margin-left: 0; }
+  body.sidebar-hidden #topbar  { margin-left: 0; }
+  #sidebar_toggle {
+    background: #1abc9c; color:#fff; border:none;
+    padding: 4px 10px; border-radius:4px; font-size:1rem; line-height:1;
+    cursor:pointer;
+  }
+  #sidebar_toggle:hover { background:#16a085; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="text-center py-2">
+    <h5 style="color:#fff !important; font-size:1.1rem; text-transform:none;">StatApp</h5>
+    <small style="color:#7f8c8d; font-size:.7rem;">Statistical Analysis</small>
+  </div>
+  <ul class="nav flex-column">
+    <h5>Data</h5>
+    <li><a class="nav-link active" data-sec="load">📂 Load Data</a></li>
+    <li><a class="nav-link" data-sec="table">📊 Data Table</a></li>
+    <li><a class="nav-link" data-sec="vars">🏷️ Variables</a></li>
+    <li><a class="nav-link" data-sec="summary">📈 Summary</a></li>
+    <li><a class="nav-link" data-sec="rows">✂️ Rows</a></li>
+
+    <h5>Charts</h5>
+    <li><a class="nav-link" data-sec="scatter">⚫ Scatter Plot</a></li>
+    <li><a class="nav-link" data-sec="dot">••• Dotplot</a></li>
+    <li><a class="nav-link" data-sec="hist">📊 Histogram</a></li>
+    <li><a class="nav-link" data-sec="box">📦 Boxplot</a></li>
+
+    <h5>Statistical Tests</h5>
+    <li><a class="nav-link" data-sec="t1">🧪 One-sample T-test</a></li>
+    <li><a class="nav-link" data-sec="t2a">🧪 Paired T-test</a></li>
+    <li><a class="nav-link" data-sec="t2">🧪 Two-sample T-test</a></li>
+    <li><a class="nav-link" data-sec="equiv">⚖️ Paired Equivalence</a></li>
+    <li><a class="nav-link" data-sec="equiva">⚖️ Two-group Equivalence</a></li>
+    <li><a class="nav-link" data-sec="ftest">🔀 F-test Variance</a></li>
+
+    <h5>ANOVA</h5>
+    <li><a class="nav-link" data-sec="anova">One-way ANOVA</a></li>
+    <li><a class="nav-link" data-sec="anova2">Two-way ANOVA</a></li>
+    <li><a class="nav-link" data-sec="anova3">Three-way ANOVA</a></li>
+
+    <h5>Other</h5>
+    <li><a class="nav-link" data-sec="outliers">🚨 Outliers</a></li>
+    <li><a class="nav-link" data-sec="power">⚡ Power</a></li>
+  </ul>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar" class="d-flex justify-content-between align-items-center">
+  <div class="d-flex align-items-center gap-2">
+    <button id="sidebar_toggle" onclick="toggleSidebar()" title="Hide / show menu">☰</button>
+    <span id="status-msg" class="text-muted small">No data loaded</span>
+  </div>
+  <div>
+    <button class="btn btn-sm btn-outline-danger" onclick="resetAll()">↺ Reset</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+<!-- LOAD -->
+<div id="sec-load" class="section active">
+  <h4>📂 Load Data</h4>
+  <div class="row">
+    <div class="col-md-6">
+      <div class="card mb-3">
+        <div class="card-header">Examples</div>
+        <div class="card-body">
+          <label class="small-label">Built-in datasets</label>
+          <select id="lista_esempi" class="form-select mb-3">
+            <option value="">-- Select an example --</option>
+            <option value="Iris">Iris</option>
+            <option value="Mtcars">Mtcars</option>
+            <option value="Attinometro">Actinometer</option>
+          </select>
+
+          <label class="small-label">Local folder with .xlsx examples</label>
+          <div class="file-input-wrap mb-2">
+            <button type="button" class="file-input-btn"
+                    onclick="document.getElementById('folder_picker').click()">
+              📁 Select folder
+            </button>
+            <span class="file-input-label" id="folder_label">No folder selected</span>
+            <input type="file" id="folder_picker" webkitdirectory directory multiple>
+          </div>
+
+          <label class="small-label">Files from selected folder</label>
+          <select id="lista_esempi_folder" class="form-select mb-2">
+            <option value="">-- Select a file --</option>
+          </select>
+
+          <div id="dati_esempio" class="output-box" style="max-height:250px;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card mb-3">
+        <div class="card-header">Upload file</div>
+        <div class="card-body">
+          <label class="small-label">Excel file (.xlsx)</label>
+          <div class="file-input-wrap mb-2">
+            <button type="button" class="file-input-btn" onclick="document.getElementById('file_xlsx').click()">Choose file</button>
+            <span class="file-input-label" id="file_xlsx_label">No file selected</span>
+            <input type="file" id="file_xlsx" accept=".xlsx,.xls">
+          </div>
+
+          <label class="small-label">CSV file</label>
+          <div class="file-input-wrap mb-2">
+            <button type="button" class="file-input-btn" onclick="document.getElementById('file_csv').click()">Choose file</button>
+            <span class="file-input-label" id="file_csv_label">No file selected</span>
+            <input type="file" id="file_csv" accept=".csv">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TABLE -->
+<div id="sec-table" class="section">
+  <h4>📊 Data Table (editable)</h4>
+  <div class="card"><div class="card-body">
+    <button class="btn btn-sm btn-outline-secondary mb-2" onclick="restoreTable()">↺ Restore changes</button>
+    <div class="table-responsive" style="max-height:500px; overflow:auto;">
+      <table id="data_table" class="table table-sm table-striped table-bordered"></table>
+    </div>
+  </div></div>
+</div>
+
+<!-- VARS -->
+<div id="sec-vars" class="section">
+  <h4>🏷️ Variables</h4>
+  <div class="row">
+    <div class="col-md-6">
+      <div class="card"><div class="card-header">Qualitative variables</div>
+      <div class="card-body"><div id="var_quali"></div></div></div>
+    </div>
+    <div class="col-md-6">
+      <div class="card"><div class="card-header">Quantitative variables</div>
+      <div class="card-body"><div id="var_quanti" class="output-box"></div></div></div>
+    </div>
+  </div>
+
+  <div class="card mt-3">
+    <div class="card-header">⚙️ Manual classification override</div>
+    <div class="card-body">
+      <p class="small text-muted mb-2">
+        Force any column to be treated as <b>qualitative</b>, even when it contains numeric values
+        (e.g., batch numbers, group codes, IDs).
+      </p>
+      <div id="override_qual"></div>
+    </div>
+  </div>
+
+  <div class="card mt-3"><div class="card-header">Row names variable</div>
+  <div class="card-body">
+    <p class="small text-muted mb-2">
+      Select a column whose values will be used as row identifiers.
+      The selected column will be <b>removed</b> from the quantitative / qualitative lists and
+      will not appear in any analysis menu.
+    </p>
+    <select id="var_nr" class="form-select mb-2"></select>
+    <div id="nomi_righe" class="stat-highlight"></div>
+  </div></div>
+</div>
+
+<!-- SUMMARY -->
+<div id="sec-summary" class="section">
+  <h4>📈 Descriptive Statistics</h4>
+  <div class="card"><div class="card-header">Grouping variables</div>
+  <div class="card-body"><div id="var_gruppo"></div></div></div>
+  <div class="card mt-3"><div class="card-header">Summary</div>
+  <div class="card-body" style="padding:0; overflow:auto; max-height:600px;">
+    <div id="sum_dati"></div>
+  </div></div>
+</div>
+
+<!-- ROWS -->
+<div id="sec-rows" class="section">
+  <h4>✂️ Row Management</h4>
+  <div class="card"><div class="card-header">Select rows to delete</div>
+  <div class="card-body">
+    <button class="btn btn-sm btn-outline-secondary mb-2" onclick="deselectRows()">Deselect all</button>
+    <div id="righe_tolte" style="max-height:300px; overflow:auto;"></div>
+    <div id="righe_restanti" class="stat-highlight mt-2"></div>
+  </div></div>
+</div>
+
+<!-- SCATTER -->
+<div id="sec-scatter" class="section">
+  <h4>⚫ Scatter Plot</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable</label>
+    <select id="scatter_var" class="form-select mb-2"></select>
+    <label class="small-label">Grouping factors</label>
+    <div id="scatter_gr"></div>
+  </div><div class="col-md-9">
+    <div id="scatter_plot" class="plot-container"></div>
+  </div></div>
+</div>
+
+<!-- DOT -->
+<div id="sec-dot" class="section">
+  <h4>••• Dotplot</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable</label>
+    <select id="dot_var" class="form-select mb-2"></select>
+    <label class="small-label">Factors</label>
+    <div id="dot_gr"></div>
+  </div><div class="col-md-9"><div id="dot_plot" class="plot-container"></div></div></div>
+</div>
+
+<!-- HIST -->
+<div id="sec-hist" class="section">
+  <h4>📊 Histogram</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable</label>
+    <select id="hist_var" class="form-select mb-2"></select>
+    <label class="small-label">Factors</label>
+    <div id="hist_gr"></div>
+    <label class="small-label mt-2">Type</label>
+    <select id="hist_tipo" class="form-select mb-2">
+      <option value="count">Count</option>
+      <option value="percentage">Percentage</option>
+      <option value="density">Density</option>
+    </select>
+    <label class="small-label">Number of bins</label>
+    <input type="range" id="hist_bins" class="form-range" min="3" max="80" value="20">
+  </div><div class="col-md-9"><div id="hist_plot" class="plot-container"></div></div></div>
+</div>
+
+<!-- BOX -->
+<div id="sec-box" class="section">
+  <h4>📦 Boxplot</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable</label>
+    <select id="box_var" class="form-select mb-2"></select>
+    <label class="small-label">Factors</label>
+    <div id="box_gr"></div>
+    <div class="form-check mt-2">
+      <input class="form-check-input" type="checkbox" id="box_notch">
+      <label class="form-check-label small">Notch</label>
+    </div>
+  </div><div class="col-md-9"><div id="box_plot" class="plot-container"></div></div></div>
+</div>
+
+<!-- T1 -->
+<div id="sec-t1" class="section">
+  <h4>🧪 One-sample T-test</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable</label>
+    <select id="t1_var" class="form-select mb-2"></select>
+    <label class="small-label">Test</label>
+    <select id="t1_test" class="form-select mb-2">
+      <option value="2">T-test</option>
+      <option value="1">Z-test</option>
+    </select>
+    <label class="small-label">H₀ mean</label>
+    <input type="number" id="t1_H0" class="form-control mb-2" value="0" step="0.01">
+    <label class="small-label">Alpha</label>
+    <input type="number" id="t1_alfa" class="form-control mb-2" value="0.05" step="0.01" min="0" max="1">
+    <div id="t1_sd_known_wrap" style="display:none;">
+      <label class="small-label">Known σ</label>
+      <input type="number" id="t1_sd_known" class="form-control mb-2" value="1" step="0.01">
+    </div>
+  </div><div class="col-md-9">
+    <div id="t1_distr" class="plot-container" style="height:300px;"></div>
+    <div id="t1_results"></div>
+    <div class="row mt-3"><div class="col-md-6">
+      <div id="t1_qq" class="plot-container" style="height:300px;"></div>
+    </div><div class="col-md-6">
+      <div class="card"><div class="card-header">Shapiro-Wilk</div>
+      <div class="card-body"><div id="t1_shapiro" class="output-box"></div></div></div>
+    </div></div>
+  </div></div>
+</div>
+
+<!-- T2A -->
+<div id="sec-t2a" class="section">
+  <h4>🧪 Paired T-test</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable 1</label>
+    <select id="t2a_var1" class="form-select mb-2"></select>
+    <label class="small-label">Variable 2</label>
+    <select id="t2a_var2" class="form-select mb-2"></select>
+    <label class="small-label">Test</label>
+    <select id="t2a_test" class="form-select mb-2">
+      <option value="2">T-test</option>
+      <option value="1">Z-test</option>
+    </select>
+    <div id="t2a_sd_known_wrap" style="display:none;">
+  <label class="small-label">Known σ (differences)</label>
+  <input type="number" id="t2a_sd_known" class="form-control mb-2" value="1" step="0.01">
+</div>
+    <label class="small-label">H₀ difference</label>
+    <input type="number" id="t2a_H0" class="form-control mb-2" value="0" step="0.01">
+    <label class="small-label">Alpha</label>
+    <input type="number" id="t2a_alfa" class="form-control mb-2" value="0.05" step="0.01">
+  </div><div class="col-md-9">
+    <div id="t2a_distr" class="plot-container" style="height:300px;"></div>
+    <div id="t2a_results"></div>
+    <div id="t2a_qq" class="plot-container mt-3" style="height:300px;"></div>
+    <div class="card mt-2"><div class="card-header">Shapiro-Wilk (differences)</div>
+    <div class="card-body"><div id="t2a_shapiro" class="output-box"></div></div></div>
+  </div></div>
+</div>
+
+<!-- T2 -->
+<!-- T2 -->
+<div id="sec-t2" class="section">
+  <h4>🧪 Two-sample T-test</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Quantitative variable</label>
+    <select id="t2_var1" class="form-select mb-2"></select>
+    <label class="small-label">Group variable</label>
+    <select id="t2_var2" class="form-select mb-2"></select>
+    <label class="small-label">Test</label>
+    <select id="t2_test" class="form-select mb-2">
+      <option value="2">T-test</option>
+      <option value="1">Z-test</option>
+    </select>
+
+    <div id="t2_var_ug_wrap">
+      <label class="small-label">Variances</label>
+      <select id="t2_var_ug" class="form-select mb-2">
+        <option value="2">Unequal (Welch)</option>
+        <option value="1">Equal</option>
+      </select>
+    </div>
+
+    <!-- NUOVO: campi σ note per Z-test -->
+    <div id="t2_sd_known_wrap" style="display:none;">
+      <label class="small-label">Known σ group 1</label>
+      <input type="number" id="t2_sd_known1" class="form-control mb-2" value="1" step="0.01" min="0.0001">
+      <label class="small-label">Known σ group 2</label>
+      <input type="number" id="t2_sd_known2" class="form-control mb-2" value="1" step="0.01" min="0.0001">
+    </div>
+
+    <label class="small-label">H₀ difference</label>
+    <input type="number" id="t2_H0" class="form-control mb-2" value="0" step="0.01">
+    <label class="small-label">Alpha</label>
+    <input type="number" id="t2_alfa" class="form-control mb-2" value="0.05" step="0.01">
+  </div><div class="col-md-9">
+    <div id="t2_distr" class="plot-container" style="height:300px;"></div>
+    <div id="t2_results"></div>
+    <div class="row mt-3">
+      <div class="col-md-6"><div id="t2_qq1" class="plot-container" style="height:280px;"></div>
+      <div id="t2_shapiro1" class="output-box mt-2"></div></div>
+      <div class="col-md-6"><div id="t2_qq2" class="plot-container" style="height:280px;"></div>
+      <div id="t2_shapiro2" class="output-box mt-2"></div></div>
+    </div>
+  </div></div>
+</div>
+<!-- EQUIV -->
+<div id="sec-equiv" class="section">
+  <h4>⚖️ Equivalence Test — Paired Data</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable 1</label>
+    <select id="eq_var1" class="form-select mb-2"></select>
+    <label class="small-label">Variable 2</label>
+    <select id="eq_var2" class="form-select mb-2"></select>
+    <label class="small-label">Test</label>
+    <select id="eq_test" class="form-select mb-2">
+      <option value="2">T-test</option>
+      <option value="1">Z-test</option>
+    </select>
+    <label class="small-label">δ (critical difference)</label>
+    <input type="number" id="eq_delta" class="form-control mb-2" value="1" step="0.01">
+    <label class="small-label">Alpha</label>
+    <input type="number" id="eq_alfa" class="form-control mb-2" value="0.05" step="0.01">
+  </div><div class="col-md-9">
+    <div id="eq_intconf" class="plot-container" style="height:300px;"></div>
+    <div id="eq_results"></div>
+  </div></div>
+</div>
+
+<!-- EQUIVA -->
+<div id="sec-equiva" class="section">
+  <h4>⚖️ Equivalence Test — Two Groups</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Quantitative variable</label>
+    <select id="eqa_var1" class="form-select mb-2"></select>
+    <label class="small-label">Group variable</label>
+    <select id="eqa_var2" class="form-select mb-2"></select>
+    <label class="small-label">Test</label>
+    <select id="eqa_test" class="form-select mb-2">
+      <option value="2">T-test</option>
+      <option value="1">Z-test</option>
+    </select>
+    <label class="small-label">δ</label>
+    <input type="number" id="eqa_delta" class="form-control mb-2" value="1" step="0.01">
+    <label class="small-label">Alpha</label>
+    <input type="number" id="eqa_alfa" class="form-control mb-2" value="0.05" step="0.01">
+  </div><div class="col-md-9">
+    <div id="eqa_intconf" class="plot-container" style="height:300px;"></div>
+    <div id="eqa_results"></div>
+  </div></div>
+</div>
+
+<!-- FTEST -->
+<div id="sec-ftest" class="section">
+  <h4>🔀 F-test for Equality of Variances</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Quantitative variable</label>
+    <select id="f_var1" class="form-select mb-2"></select>
+    <label class="small-label">Group variable</label>
+    <select id="f_var2" class="form-select mb-2"></select>
+    <label class="small-label">Alpha</label>
+    <input type="number" id="f_alfa" class="form-control mb-2" value="0.05" step="0.01">
+    </div><div class="col-md-9">
+    <div id="f_distr" class="plot-container" style="height:300px;"></div>
+    <div id="f_results"></div>
+    <div class="row mt-3">
+      <div class="col-md-6"><div id="f_qq1" class="plot-container" style="height:280px;"></div>
+      <div id="f_shapiro1" class="output-box mt-2"></div></div>
+      <div class="col-md-6"><div id="f_qq2" class="plot-container" style="height:280px;"></div>
+      <div id="f_shapiro2" class="output-box mt-2"></div></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ANOVA 1 -->
+<div id="sec-anova" class="section">
+  <h4>One-way ANOVA</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Dependent variable</label>
+    <select id="a1_var1" class="form-select mb-2"></select>
+    <label class="small-label">Factor</label>
+    <select id="a1_var2" class="form-select mb-2"></select>
+    <label class="small-label">Alpha</label>
+    <input type="number" id="a1_alfa" class="form-control mb-2" value="0.05" step="0.01">
+  </div><div class="col-md-9">
+    <div id="a1_distr" class="plot-container" style="height:300px;"></div>
+    <div id="a1_results"></div>
+        <div id="a1_tukey" class="output-box mt-2" style="max-height:300px;"></div>
+    <div id="a1_tukey_plot" class="plot-container mt-2" style="height:400px;"></div>
+    <div id="a1_qq" class="plot-container mt-2" style="height:280px;"></div>
+    <div id="a1_shapiro" class="output-box mt-2"></div>
+    <div id="a1_tests_var" class="output-box mt-2"></div>
+  </div></div>
+</div>
+
+<!-- ANOVA 2 -->
+<div id="sec-anova2" class="section">
+  <h4>Two-way ANOVA</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Dependent variable</label>
+    <select id="a2_var1" class="form-select mb-2"></select>
+    <label class="small-label">Factor 1</label>
+    <select id="a2_var2" class="form-select mb-2"></select>
+    <label class="small-label">Factor 2</label>
+    <select id="a2_var3" class="form-select mb-2"></select>
+    <label class="small-label">Alpha</label>
+    <input type="number" id="a2_alfa" class="form-control mb-2" value="0.05" step="0.01">
+  </div><div class="col-md-9">
+    <div id="a2_results"></div>
+    <div id="a2_inter" class="plot-container mt-2" style="height:350px;"></div>
+    <div id="a2_qq" class="plot-container mt-2" style="height:280px;"></div>
+    <div id="a2_shapiro" class="output-box mt-2"></div>
+    <div id="a2_tests_var" class="output-box mt-2"></div>
+  </div></div>
+</div>
+
+<!-- ANOVA 3 -->
+<div id="sec-anova3" class="section">
+  <h4>Three-way ANOVA</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Dependent variable</label>
+    <select id="a3_var1" class="form-select mb-2"></select>
+    <label class="small-label">Factor 1</label>
+    <select id="a3_var2" class="form-select mb-2"></select>
+    <label class="small-label">Factor 2</label>
+    <select id="a3_var3" class="form-select mb-2"></select>
+    <label class="small-label">Factor 3</label>
+    <select id="a3_var4" class="form-select mb-2"></select>
+  </div><div class="col-md-9">
+    <div id="a3_results" class="output-box" style="max-height:400px;"></div>
+    <div id="a3_inter" class="plot-container mt-2" style="height:400px;"></div>
+  </div></div>
+</div>
+
+<!-- OUTLIERS -->
+<div id="sec-outliers" class="section">
+  <h4>🚨 Outlier Tests</h4>
+  <div class="row"><div class="col-md-3">
+    <label class="small-label">Variable</label>
+    <select id="out_var" class="form-select mb-2"></select>
+  </div><div class="col-md-9">
+    <div class="card mb-2"><div class="card-header">Dixon (max)</div><div class="card-body"><div id="out_dixon_max" class="output-box"></div></div></div>
+    <div class="card mb-2"><div class="card-header">Dixon (min)</div><div class="card-body"><div id="out_dixon_min" class="output-box"></div></div></div>
+    <div class="card mb-2"><div class="card-header">Grubbs (max)</div><div class="card-body"><div id="out_grubbs_max" class="output-box"></div></div></div>
+    <div class="card mb-2"><div class="card-header">Grubbs (min)</div><div class="card-body"><div id="out_grubbs_min" class="output-box"></div></div></div>
+  </div></div>
+</div>
+
+<!-- POWER -->
+<div id="sec-power" class="section">
+  <h4>⚡ Power Calculator</h4>
+  <div class="row"><div class="col-md-4">
+    <label class="small-label">Test</label>
+    <select id="p_test" class="form-select mb-2">
+      <option value="t1">T-test: one sample</option>
+      <option value="t2">T-test: two populations</option>
+      <option value="f">F-test: variance</option>
+      <option value="aov">ANOVA: one-way</option>
+    </select>
+    <label class="small-label">Alpha</label>
+    <input type="number" id="p_alfa" class="form-control mb-2" value="0.05" step="0.01">
+    <div id="p_params"></div>
+    <div id="p_table" class="mt-3"></div>
+  </div><div class="col-md-8">
+    <div id="p_plot" class="plot-container" style="height:500px;"></div>
+  </div></div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+// =========================================================================
+// GLOBAL STATE
+// =========================================================================
+const state = {
+  DS: null,
+  DS_original: null,
+  DS_righe: null,
+  columns: [],
+  numericCols: [],
+  qualCols: [],
+  forceQual: [],
+  var_ql: [],
+  var_gr: [],
+  var_nr: '',
+  righe_tolte: [],
+  charts: {},
+  exampleFiles: {}
+};
+
+// =========================================================================
+// SIDEBAR TOGGLE
+// =========================================================================
+function toggleSidebar(){
+  document.body.classList.toggle('sidebar-hidden');
+  setTimeout(() => {
+    document.querySelectorAll('.js-plotly-plot').forEach(p => {
+      try { Plotly.Plots.resize(p); } catch(e){}
+    });
+  }, 300);
+}
+
+// =========================================================================
+// NAVIGATION
+// =========================================================================
+document.querySelectorAll('#sidebar .nav-link').forEach(link => {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    document.querySelectorAll('#sidebar .nav-link').forEach(l => l.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    link.classList.add('active');
+    const sec = link.dataset.sec;
+    document.getElementById('sec-' + sec).classList.add('active');
+    setTimeout(() => {
+      if(['scatter','dot','hist','box'].includes(sec)) renderAllPlots();
+      else if(['t1','t2a','t2','equiv','equiva','ftest','anova','anova2','anova3','outliers','power'].includes(sec)) renderAllTests();
+      else refreshUI();
+    }, 50);
+  });
+});
+
+// =========================================================================
+// DATA LOADING
+// =========================================================================
+const EXAMPLE_DATA = {
+  Iris: {
+    columns: ['SepalLength','SepalWidth','PetalLength','PetalWidth','Species'],
+    rows: [
+      [5.1,3.5,1.4,0.2,'setosa'],[4.9,3.0,1.4,0.2,'setosa'],[4.7,3.2,1.3,0.2,'setosa'],
+      [4.6,3.1,1.5,0.2,'setosa'],[5.0,3.6,1.4,0.2,'setosa'],[5.4,3.9,1.7,0.4,'setosa'],
+      [7.0,3.2,4.7,1.4,'versicolor'],[6.4,3.2,4.5,1.5,'versicolor'],[6.9,3.1,4.9,1.5,'versicolor'],
+      [5.5,2.3,4.0,1.3,'versicolor'],[6.5,2.8,4.6,1.5,'versicolor'],[5.7,2.8,4.5,1.3,'versicolor'],
+      [6.3,3.3,6.0,2.5,'virginica'],[5.8,2.7,5.1,1.9,'virginica'],[7.1,3.0,5.9,2.1,'virginica'],
+      [6.3,2.9,5.6,1.8,'virginica'],[6.5,3.0,5.8,2.2,'virginica'],[7.6,3.0,6.6,2.1,'virginica']
+    ]
+  },
+  Mtcars: {
+    columns: ['mpg','cyl','disp','hp','wt','qsec','gear','carb'],
+    rows: [
+      [21,6,160,110,2.62,16.46,4,4],[21,6,160,110,2.875,17.02,4,4],
+      [22.8,4,108,93,2.32,18.61,4,1],[21.4,6,258,110,3.215,19.44,3,1],
+      [18.7,8,360,175,3.44,17.02,3,2],[18.1,6,225,105,3.46,20.22,3,1],
+      [14.3,8,360,245,3.57,15.84,3,4],[24.4,4,146.7,62,3.19,20,4,2],
+      [22.8,4,140.8,95,3.15,22.9,4,2],[19.2,6,167.6,123,3.44,18.3,4,4],
+      [17.8,6,167.6,123,3.44,18.9,4,4],[16.4,8,275.8,180,4.07,17.4,3,3],
+      [17.3,8,275.8,180,3.73,17.6,3,3],[15.2,8,275.8,180,3.78,18,3,3],
+      [10.4,8,472,205,5.25,17.98,3,4],[10.4,8,460,215,5.424,17.82,3,4],
+      [14.7,8,440,230,5.345,17.42,3,4],[32.4,4,78.7,66,2.2,19.47,4,1],
+      [30.4,4,75.7,52,1.615,18.52,4,2],[33.9,4,71.1,65,1.835,19.9,4,1]
+    ]
+  },
+  Attinometro: {
+    columns: ['Reading','Operator','Day'],
+    rows: [
+      [12.5,'A','Mon'],[12.8,'A','Tue'],[13.1,'A','Wed'],
+      [11.9,'B','Mon'],[12.2,'B','Tue'],[12.4,'B','Wed'],
+      [13.4,'C','Mon'],[13.8,'C','Tue'],[14.1,'C','Wed'],
+      [12.0,'A','Mon'],[12.3,'A','Tue'],[12.6,'A','Wed'],
+      [11.6,'B','Mon'],[11.9,'B','Tue'],[12.1,'B','Wed'],
+      [13.0,'C','Mon'],[13.5,'C','Tue'],[13.7,'C','Wed']
+    ]
+  }
+};
+
+function setDataset(columns, rows, source='file') {
+  state.DS = rows.map(r => {
+    const o = {};
+    columns.forEach((c,i) => { o[c] = r[i]; });
+    return o;
+  });
+  state.columns = columns.slice();
+  state.DS_original = deepCopy(state.DS);
+  state.DS_righe = deepCopy(state.DS);
+  state.righe_tolte = [];
+  state.forceQual = [];
+  state.var_nr = '';
+  detectCols();
+  state.var_ql = state.qualCols.slice();
+  state.var_gr = [];
+  refreshUI();
+  document.getElementById('status-msg').innerHTML =
+    `✔ ${state.DS.length} rows × ${state.columns.length} columns loaded (${source})`;
+}
+
+function deepCopy(o){ return JSON.parse(JSON.stringify(o)); }
+
+function autoClassify(col){
+  let numCount = 0, tot = 0;
+  state.DS.forEach(r => {
+    const v = r[col];
+    if(v === '' || v === null || v === undefined) return;
+    tot++;
+    if(typeof v === 'number' && !isNaN(v)) numCount++;
+    else if(!isNaN(parseFloat(v)) && typeof v === 'string' && v.trim() !== '') numCount++;
+  });
+  const ratio = tot>0 ? numCount/tot : 0;
+  return ratio > 0.9 ? 'quantitative' : 'qualitative';
+}
+
+function detectCols(){
+  state.numericCols = [];
+  state.qualCols = [];
+  state.columns.forEach(c => {
+    if(c === state.var_nr) return;
+    if(state.forceQual.includes(c)){
+      state.qualCols.push(c);
+      return;
+    }
+    if(autoClassify(c) === 'quantitative') state.numericCols.push(c);
+    else state.qualCols.push(c);
+  });
+}
+
+document.getElementById('lista_esempi').addEventListener('change', e => {
+  const v = e.target.value;
+  if(!v){
+    state.DS = null;
+    state.DS_righe = null;
+    state.righe_tolte = [];
+    refreshUI();
+    document.getElementById('status-msg').textContent = 'No data loaded';
+    return;
+  }
+  const d = EXAMPLE_DATA[v];
+  if(d){
+    setDataset(d.columns, d.rows, v);
+    renderExamplePreview(d);
+  }
+});
+
+function renderExamplePreview(d){
+  let html = '<table class="table table-sm table-bordered mb-0"><thead><tr>';
+  d.columns.forEach(c => html += `<th>${c}</th>`);
+  html += '</tr></thead><tbody>';
+  d.rows.slice(0,10).forEach(r => {
+    html += '<tr>' + r.map(x => `<td>${x}</td>`).join('') + '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('dati_esempio').innerHTML = html;
+}
+
+function updateFileLabel(inputId){
+  const inp = document.getElementById(inputId);
+  const lbl = document.getElementById(inputId + '_label');
+  if(!lbl || !inp) return;
+  lbl.textContent = (inp.files && inp.files.length)
+    ? inp.files[0].name
+    : 'No file selected';
+}
+
+// =========================================================================
+// LOCAL FOLDER
+// =========================================================================
+document.getElementById('folder_picker').addEventListener('change', e => {
+  const files = Array.from(e.target.files || []);
+  const xlsFiles = files.filter(f => {
+    if(!/\.(xlsx|xls)$/i.test(f.name)) return false;
+    const rel = f.webkitRelativePath || f.name;
+    const depth = rel.split('/').length;
+    return depth <= 2;
+  });
+
+  const sel = document.getElementById('lista_esempi_folder');
+  sel.innerHTML = '<option value="">-- Select a file --</option>';
+  state.exampleFiles = {};
+
+  if(!xlsFiles.length){
+    document.getElementById('folder_label').textContent = 'No .xlsx files found';
+    return;
+  }
+  xlsFiles.sort((a,b) => a.name.localeCompare(b.name));
+  xlsFiles.forEach(f => {
+    const baseName = f.name.replace(/\.(xlsx|xls)$/i, '');
+    state.exampleFiles[baseName] = f;
+    const opt = document.createElement('option');
+    opt.value = baseName;
+    opt.textContent = baseName;
+    sel.appendChild(opt);
+  });
+  document.getElementById('folder_label').textContent = `${xlsFiles.length} file(s) loaded`;
+});
+
+document.getElementById('lista_esempi_folder').addEventListener('change', e => {
+  const key = e.target.value;
+  if(!key) return;
+  const file = state.exampleFiles[key];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      if(json.length < 2){ alert('File empty or invalid'); return; }
+      const cols = json[0].map((c,i) => c === '' ? ('V'+(i+1)) : String(c));
+      const rows = json.slice(1).filter(r => r.some(x => x !== ''));
+      setDataset(cols, rows, file.name);
+      renderExamplePreview({columns:cols, rows:rows});
+    } catch(err){ alert('Error: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+document.getElementById('file_xlsx').addEventListener('change', e => {
+  updateFileLabel('file_xlsx');
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      if(json.length < 2) { alert('File empty or invalid'); return; }
+      const cols = json[0].map((c,i) => c === '' ? ('V'+(i+1)) : String(c));
+      const rows = json.slice(1).filter(r => r.some(x => x !== ''));
+      setDataset(cols, rows, f.name);
+    } catch(err){ alert('Error: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(f);
+});
+
+document.getElementById('file_csv').addEventListener('change', e => {
+  updateFileLabel('file_csv');
+  const f = e.target.files[0];
+  if(!f) return;
+  Papa.parse(f, {
+    header:true, dynamicTyping:true, skipEmptyLines:true,
+    complete: res => {
+      const cols = res.meta.fields;
+      const rows = res.data.map(obj => cols.map(c => obj[c]));
+      setDataset(cols, rows, f.name);
+    }
+  });
+});
+
+// =========================================================================
+// RESET
+// =========================================================================
+function resetAll(){
+  if(!confirm('Reset all data?')) return;
+  state.DS = null; state.columns = []; state.numericCols = []; state.qualCols = [];
+  state.forceQual = [];
+  state.var_ql = []; state.var_gr = []; state.var_nr = ''; state.righe_tolte = [];
+  state.DS_righe = null;
+  document.getElementById('lista_esempi').value = '';
+  document.getElementById('lista_esempi_folder').value = '';
+  document.getElementById('file_xlsx').value = '';
+  document.getElementById('file_csv').value = '';
+  document.getElementById('dati_esempio').innerHTML = '';
+  document.getElementById('status-msg').textContent = 'No data loaded';
+  updateFileLabel('file_xlsx');
+  updateFileLabel('file_csv');
+  refreshUI();
+}
+
+// =========================================================================
+// REFRESH UI
+// =========================================================================
+function refreshUI(){
+  renderDataTable();
+  renderVarSelectors();
+  renderOverrideQual();
+  renderSummary();
+  renderRowsSelector();
+  populateAllSelects();
+  renderAllPlots();
+  renderAllTests();
+  document.getElementById('nomi_righe').textContent = state.var_nr
+    ? `Row names variable: "${state.var_nr}"`
+    : 'No row names variable selected';
+}
+
+function populateAllSelects(){
+  const numOpts = state.numericCols.map(c => `<option value="${c}">${c}</option>`).join('');
+  const qualOpts = state.qualCols.map(c => `<option value="${c}">${c}</option>`).join('');
+  ['scatter_var','dot_var','hist_var','box_var','t1_var','t2a_var1','t2a_var2',
+   't2_var1','eq_var1','eq_var2','eqa_var1','f_var1','a1_var1','a2_var1','a3_var1','out_var']
+   .forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = numOpts; });
+  ['t2_var2','eqa_var2','f_var2','a1_var2','a2_var2','a3_var2']
+   .forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = qualOpts; });
+  ['a2_var3','a3_var3','a3_var4']
+   .forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = qualOpts; });
+  const nrSel = document.getElementById('var_nr');
+  nrSel.innerHTML = '<option value="">(none)</option>' +
+    state.columns.map(c => `<option value="${c}" ${c===state.var_nr?'selected':''}>${c}</option>`).join('');
+  syncPairedSelects();
+  ['scatter_var','dot_var','hist_var','box_var','t1_var','t2a_var1','t2_var1',
+   'eq_var1','eqa_var1','f_var1','a1_var1','a2_var1','a3_var1','out_var'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el && el.options.length) el.selectedIndex = 0;
+  });
+  ['t2_var2','eqa_var2','f_var2','a1_var2','a2_var2','a3_var2','a3_var3','a3_var4','a2_var3'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el && el.options.length) el.selectedIndex = 0;
+  });
+  renderCheckboxGroups();
+}
+
+function syncPairedSelects(){
+  const v1 = document.getElementById('t2a_var1').value;
+  const v2 = document.getElementById('t2a_var2');
+  if(!v1) return;
+  v2.innerHTML = state.numericCols.filter(c=>c!==v1)
+    .map(c=>`<option value="${c}">${c}</option>`).join('');
+  const v1e = document.getElementById('eq_var1').value;
+  const v2e = document.getElementById('eq_var2');
+  if(v1e) v2e.innerHTML = state.numericCols.filter(c=>c!==v1e)
+    .map(c=>`<option value="${c}">${c}</option>`).join('');
+}
+
+// =========================================================================
+// EDITABLE DATA TABLE
+// =========================================================================
+function renderDataTable(){
+  const t = document.getElementById('data_table');
+  if(!state.DS || !state.DS.length){
+    t.innerHTML = '<tr><td>No data</td></tr>';
+    return;
+  }
+  const hasRowNames = state.var_nr && state.columns.includes(state.var_nr);
+
+  let html = '<thead class="table-dark sticky-top"><tr>';
+  html += `<th>${hasRowNames ? state.var_nr : '#'}</th>`;
+  state.columns.forEach(c => {
+    if(c === state.var_nr) return;
+    html += `<th>${c}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  state.DS.forEach((row,i) => {
+    html += '<tr>';
+    if(hasRowNames){
+      html += `<th>${row[state.var_nr]}</th>`;
+    } else {
+      html += `<th>${i+1}</th>`;
+    }
+    state.columns.forEach(c => {
+      if(c === state.var_nr) return;
+      html += `<td contenteditable="true" class="editable-cell" data-row="${i}" data-col="${c}">${row[c]}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  t.innerHTML = html;
+
+  t.querySelectorAll('td[contenteditable]').forEach(td => {
+    td.addEventListener('blur', () => {
+      const i = +td.dataset.row, c = td.dataset.col;
+      const raw = td.textContent.trim();
+      const num = parseFloat(raw);
+      state.DS[i][c] = (!isNaN(num) && String(num) === raw) ? num : raw;
+      detectCols();
+      renderAllTests();
+    });
+  });
+}
+
+function restoreTable(){
+  if(!state.DS_righe) return;
+  state.DS = deepCopy(state.DS_righe);
+  state.righe_tolte = [];
+  renderDataTable();
+  document.getElementById('righe_restanti').innerHTML = '';
+  renderAllTests();
+}
+
+// =========================================================================
+// VARIABLES
+// =========================================================================
+function renderVarSelectors(){
+  const ql = document.getElementById('var_quali');
+  ql.innerHTML = state.qualCols.map(c => {
+    const forced = state.forceQual.includes(c);
+    const tag = forced ? ' <span class="badge bg-warning text-dark">manual</span>' : '';
+    return `<div class="form-check"><input class="form-check-input vql" type="checkbox" value="${c}" id="vql_${c}" ${state.var_ql.includes(c)?'checked':''}><label class="form-check-label" for="vql_${c}">${c}${tag}</label></div>`;
+  }).join('') || '<em>No qualitative variables</em>';
+  ql.querySelectorAll('.vql').forEach(cb => cb.addEventListener('change', () => {
+    state.var_ql = [...ql.querySelectorAll('.vql:checked')].map(x=>x.value);
+    renderSummary();
+    renderCheckboxGroups();
+  }));
+  document.getElementById('var_quanti').innerHTML =
+    state.numericCols.length ? state.numericCols.join('<br>') : 'No quantitative variables';
+}
+
+document.getElementById('var_nr').addEventListener('change', e => {
+  state.var_nr = e.target.value;
+  detectCols();
+  state.var_ql = state.var_ql.filter(c => c !== state.var_nr);
+  state.var_gr = state.var_gr.filter(c => c !== state.var_nr);
+  if(!state.var_ql.length && state.qualCols.length) state.var_ql = state.qualCols.slice();
+  renderVarSelectors();
+  renderOverrideQual();
+  renderSummary();
+  renderRowsSelector();
+  populateAllSelects();
+  renderDataTable();
+  renderAllPlots();
+  renderAllTests();
+  document.getElementById('nomi_righe').textContent = state.var_nr
+    ? `Row names variable: "${state.var_nr}"`
+    : 'No row names variable selected';
+});
+
+function renderOverrideQual(){
+  const div = document.getElementById('override_qual');
+  if(!state.DS || !state.columns.length){
+    div.innerHTML = '<em>No columns available</em>';
+    return;
+  }
+  const candidates = state.columns.filter(c => c !== state.var_nr);
+  if(!candidates.length){
+    div.innerHTML = '<em>No columns available (only row names variable)</em>';
+    return;
+  }
+  let html = '';
+  candidates.forEach(c => {
+    const auto = autoClassify(c);
+    const forced = state.forceQual.includes(c);
+    const badge = forced
+      ? '<span class="badge bg-warning text-dark ms-2">forced qualitative</span>'
+      : `<span class="badge bg-secondary ms-2">auto: ${auto}</span>`;
+    html += `
+      <div class="override-row">
+        <input class="form-check-input override_cb" type="checkbox" value="${c}" id="ovr_${c}" ${forced?'checked':''}>
+        <label for="ovr_${c}">${c} ${badge}</label>
+      </div>`;
+  });
+  div.innerHTML = html;
+
+  div.querySelectorAll('.override_cb').forEach(cb => cb.addEventListener('change', () => {
+    const checked = [...div.querySelectorAll('.override_cb:checked')].map(x => x.value);
+    state.forceQual = checked;
+    detectCols();
+    state.var_ql = state.var_ql.filter(c => state.qualCols.includes(c));
+    state.var_gr = state.var_gr.filter(c => state.qualCols.includes(c));
+    if(!state.var_ql.length) state.var_ql = state.qualCols.slice();
+    renderVarSelectors();
+    renderSummary();
+    populateAllSelects();
+    renderCheckboxGroups();
+    renderAllPlots();
+    renderAllTests();
+    renderOverrideQual();
+  }));
+}
+
+// =========================================================================
+// SUMMARY
+// =========================================================================
+function renderSummary(){
+  const div = document.getElementById('var_gruppo');
+  if(!state.qualCols.length){
+    div.innerHTML = '<em>No qualitative variables</em>';
+  } else {
+    div.innerHTML = state.qualCols.map(c =>
+      `<div class="form-check form-check-inline"><input class="form-check-input vgr" type="checkbox" value="${c}" id="vgr_${c}" ${state.var_gr.includes(c)?'checked':''}><label class="form-check-label" for="vgr_${c}">${c}</label></div>`
+    ).join('');
+    div.querySelectorAll('.vgr').forEach(cb => cb.addEventListener('change', () => {
+      state.var_gr = [...div.querySelectorAll('.vgr:checked')].map(x=>x.value);
+      renderSummaryStats();
+    }));
+  }
+  renderSummaryStats();
+}
+
+const SUMMARY_STATS = ['Mean','SD','SE','Min','Q25','Median','Q75','Max','n'];
+
+function computeStats(v){
+  const n = v.length;
+  if(!n) return {Mean:'--',SD:'--',SE:'--',Min:'--',Q25:'--',Median:'--',Q75:'--',Max:'--',n:'0'};
+  const mean = v.reduce((a,b)=>a+b,0)/n;
+  const sd = n > 1 ? Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/(n-1)) : 0;
+  const sorted = v.slice().sort((a,b)=>a-b);
+  const q = p => {
+    const i = p*(n-1), lo = Math.floor(i), hi = Math.ceil(i);
+    return sorted[lo] + (sorted[hi]-sorted[lo])*(i-lo);
+  };
+  return {
+    Mean: mean.toFixed(4),
+    SD: sd.toFixed(4),
+    SE: (sd/Math.sqrt(n)).toFixed(4),
+    Min: sorted[0].toFixed(4),
+    Q25: q(0.25).toFixed(4),
+    Median: q(0.5).toFixed(4),
+    Q75: q(0.75).toFixed(4),
+    Max: sorted[n-1].toFixed(4),
+    n: String(n)
+  };
+}
+
+function renderSummaryStats(){
+  const out = document.getElementById('sum_dati');
+  state.var_gr = state.var_gr.filter(c => state.qualCols.includes(c));
+
+  if(!state.DS || !state.DS.length || !state.numericCols.length){
+    out.innerHTML = '<div class="p-3"><em>No quantitative data available</em></div>';
+    return;
+  }
+
+  let html = '';
+
+  if(state.var_gr.length === 0){
+    html += '<div class="p-3">';
+    html += '<div class="mb-2 small text-muted">Global summary (no grouping)</div>';
+    html += '<table class="table table-sm table-bordered summary-table mb-0"><thead><tr>';
+    html += '<th style="text-align:left">Variable</th>';
+    SUMMARY_STATS.forEach(s => html += `<th>${s}</th>`);
+    html += '</tr></thead><tbody>';
+
+    state.numericCols.forEach(c => {
+      const v = state.DS.map(r => parseFloat(r[c])).filter(x => !isNaN(x));
+      const st = computeStats(v);
+      html += `<tr><td><b>${c}</b></td>`;
+      SUMMARY_STATS.forEach(k => html += `<td class="num">${st[k]}</td>`);
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    html += `<div class="small text-muted mt-2">
+      <i>n</i> = number of non-missing observations &nbsp;|&nbsp;
+      SE = standard error of the mean (SD/&radic;n) &nbsp;|&nbsp;
+      Q25/Q75 = first/third quartile (linear interpolation)
+    </div>`;
+    html += '</div>';
+  } else {
+    const groups = groupKeys();
+    const keys = [...new Set(groups)];
+
+    html += '<div class="p-3">';
+    html += `<div class="mb-2 small text-muted">Grouped by: <b>${state.var_gr.join(' × ')}</b></div>`;
+    html += '<table class="table table-sm table-bordered summary-table mb-0"><thead><tr>';
+    html += '<th>Group</th><th style="text-align:left">Variable</th>';
+    SUMMARY_STATS.forEach(s => html += `<th>${s}</th>`);
+    html += '</tr></thead><tbody>';
+
+    keys.forEach(k => {
+      const nk = groups.filter(g => g === k).length;
+      state.numericCols.forEach((c, idx) => {
+        const v = state.DS
+          .map((r,i) => groups[i] === k ? parseFloat(r[c]) : NaN)
+          .filter(x => !isNaN(x));
+        const st = computeStats(v);
+        html += '<tr>';
+        if(idx === 0){
+          html += `<td class="summary-group-cell" rowspan="${state.numericCols.length}">
+            <div style="font-size:.95rem">${k}</div>
+            <div class="small text-muted">n = ${nk}</div>
+          </td>`;
+        }
+        html += `<td>${c}</td>`;
+        SUMMARY_STATS.forEach(kk => html += `<td class="num">${st[kk]}</td>`);
+        html += '</tr>';
+      });
+    });
+    html += '</tbody></table>';
+    html += `<div class="small text-muted mt-2">
+      <i>n</i> = number of non-missing observations per group &nbsp;|&nbsp;
+      SE = standard error of the mean (SD/&radic;n)
+    </div>`;
+    html += '</div>';
+  }
+
+  out.innerHTML = html;
+}
+
+function groupKeys(){
+  return state.DS.map(r => state.var_gr.map(c => r[c]).join(':'));
+}
+
+// =========================================================================
+// ROWS
+// =========================================================================
+function renderRowsSelector(){
+  const div = document.getElementById('righe_tolte');
+  if(!state.DS || !state.DS.length){ div.innerHTML = ''; return; }
+  const hasRowNames = state.var_nr && state.columns.includes(state.var_nr);
+
+  div.innerHTML = state.DS.map((r,i) => {
+    const label = hasRowNames ? r[state.var_nr] : `Row ${i+1}`;
+    return `<div class="form-check"><input class="form-check-input rowcb" type="checkbox" value="${i}" id="rowcb_${i}" ${state.righe_tolte.includes(i)?'checked':''}><label class="form-check-label" for="rowcb_${i}">${label}</label></div>`;
+  }).join('');
+
+  div.querySelectorAll('.rowcb').forEach(cb => cb.addEventListener('change', () => {
+    const toRemove = [...div.querySelectorAll('.rowcb:checked')].map(x=>+x.value);
+    applyRowRemoval(toRemove);
+  }));
+
+  if(state.righe_tolte.length){
+    const labels = state.righe_tolte.map(i =>
+      hasRowNames ? state.DS_righe[i][state.var_nr] : `Row ${i+1}`
+    );
+    document.getElementById('righe_restanti').textContent = `Deleted rows: ${labels.join(', ')}`;
+  } else {
+    document.getElementById('righe_restanti').textContent = 'No rows deleted';
+  }
+}
+
+function applyRowRemoval(indices){
+  state.righe_tolte = indices;
+  if(indices.length === 0){
+    state.DS = deepCopy(state.DS_righe);
+  } else {
+    state.DS = state.DS_righe.filter((_,i) => !indices.includes(i));
+  }
+  renderDataTable();
+  const hasRowNames = state.var_nr && state.columns.includes(state.var_nr);
+  if(indices.length){
+    const labels = indices.map(i => hasRowNames ? state.DS_righe[i][state.var_nr] : `Row ${i+1}`);
+    document.getElementById('righe_restanti').textContent = `Deleted rows: ${labels.join(', ')}`;
+  } else {
+    document.getElementById('righe_restanti').textContent = 'No rows deleted';
+  }
+  renderAllPlots();
+  renderAllTests();
+}
+
+function deselectRows(){
+  state.righe_tolte = [];
+  state.DS = deepCopy(state.DS_righe);
+  renderRowsSelector();
+  renderDataTable();
+  renderAllPlots();
+  renderAllTests();
+}
+
+// =========================================================================
+// UTILITY
+// =========================================================================
+function getNumeric(col){
+  return state.DS.map(r => parseFloat(r[col])).filter(x => !isNaN(x));
+}
+function mean(a){ return a.reduce((x,y)=>x+y,0)/a.length; }
+function sd(a){
+  if(a.length < 2) return 0;
+  const m = mean(a);
+  return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1));
+}
+function variance(a){ return sd(a)**2; }
+
+// Format p-value: numeric with `digits` decimals if > 0.0001, else exponential
+function formatP(p, digits=4){
+  if(p === null || p === undefined || isNaN(p)) return 'NaN';
+  if(p > 0.0001) return p.toFixed(digits);
+  return p.toExponential(digits);
+}
+
+// =========================================================================
+// CHARTS
+// =========================================================================
+function renderCheckboxGroups(){
+  ['scatter','dot','hist','box'].forEach(pref => {
+    const div = document.getElementById(pref + '_gr');
+    if(!div) return;
+    div.innerHTML = state.qualCols.map(c =>
+      `<div class="form-check"><input class="form-check-input gr_${pref}" type="checkbox" value="${c}" id="gr_${pref}_${c}"><label class="form-check-label small" for="gr_${pref}_${c}">${c}</label></div>`
+    ).join('');
+    div.querySelectorAll('.gr_' + pref).forEach(cb => cb.addEventListener('change', () => renderPlot(pref)));
+  });
+}
+
+function getGroupLabels(selectedFactors){
+  if(!selectedFactors.length) return null;
+  return state.DS.map(r => selectedFactors.map(c => r[c]).join(':'));
+}
+
+function renderPlot(kind){
+  if(!state.DS || !state.DS.length){
+    Plotly.purge(kind + '_plot');
+    return;
+  }
+  const varSel = document.getElementById(kind + '_var');
+  if(!varSel || !varSel.value) return;
+  const col = varSel.value;
+  const factors = [...document.querySelectorAll(`.gr_${kind}:checked`)].map(x=>x.value);
+  const labels = getGroupLabels(factors);
+  const layoutBase = {margin:{t:30,r:20,b:50,l:60}, paper_bgcolor:'#fff', plot_bgcolor:'#fff'};
+
+  if(kind === 'scatter'){
+    const data = [];
+    const x = [], y = [];
+    state.DS.forEach(r => { const v = parseFloat(r[col]); if(!isNaN(v)){ x.push(x.length+1); y.push(v);} });
+    if(labels && factors.length){
+      const groups = {};
+      let idx = 1;
+      state.DS.forEach((r,i) => {
+        const v = parseFloat(r[col]);
+        if(isNaN(v)) return;
+        const g = labels[i];
+        if(!groups[g]) groups[g] = {x:[],y:[]};
+        groups[g].x.push(idx);
+        groups[g].y.push(v);
+        idx++;
+      });
+      Object.entries(groups).forEach(([g,d]) => {
+        data.push({x:d.x, y:d.y, mode:'markers', type:'scatter', name:g, marker:{size:10}});
+      });
+    } else {
+      data.push({x, y, mode:'markers', type:'scatter', name:col, marker:{size:10, color:'blue'}});
+      const m = mean(y);
+      data.push({x:[1,x.length], y:[m,m], mode:'lines', line:{dash:'dash', color:'blue'}, name:'mean'});
+    }
+    Plotly.newPlot('scatter_plot', data, {...layoutBase, xaxis:{title:'index'}, yaxis:{title:col}, showlegend:!!factors.length});
+  }
+  else if(kind === 'dot'){
+    const data = [];
+    if(labels && factors.length){
+      const groups = {};
+      state.DS.forEach((r,i) => {
+        const v = parseFloat(r[col]);
+        if(isNaN(v)) return;
+        const g = labels[i];
+        if(!groups[g]) groups[g] = [];
+        groups[g].push(v);
+      });
+      Object.entries(groups).forEach(([g, vals]) => {
+        data.push({x:vals, type:'box', name:g, boxpoints:'all', jitter:0.5, pointpos:0, marker:{size:5}, orientation:'h'});
+      });
+    } else {
+      const v = getNumeric(col);
+      data.push({x:v, type:'box', name:'', boxpoints:'all', jitter:0.5, pointpos:0, marker:{size:5, color:'steelblue'}, orientation:'h'});
+    }
+    Plotly.newPlot('dot_plot', data, {...layoutBase, xaxis:{title:'data value'}, yaxis:{showticklabels:false}});
+  }
+  else if(kind === 'hist'){
+    const tipo = document.getElementById('hist_tipo').value;
+    const nbins = +document.getElementById('hist_bins').value;
+    const histnormMap = {count:'', percentage:'percent', density:'probability density'};
+    const histnorm = histnormMap[tipo];
+    const data = [];
+    if(labels && factors.length){
+      const groups = {};
+      state.DS.forEach((r,i) => {
+        const v = parseFloat(r[col]);
+        if(isNaN(v)) return;
+        const g = labels[i];
+        if(!groups[g]) groups[g] = [];
+        groups[g].push(v);
+      });
+      Object.entries(groups).forEach(([g, vals]) => {
+        data.push({x:vals, type:'histogram', name:g, opacity:0.6, nbinsx:nbins, histnorm:histnorm||undefined});
+      });
+    } else {
+      const v = getNumeric(col);
+      data.push({x:v, type:'histogram', nbinsx:nbins, marker:{color:'blue', line:{color:'white', width:1}}, histnorm:histnorm||undefined});
+    }
+    Plotly.newPlot('hist_plot', data, {...layoutBase,
+      xaxis:{title:col}, yaxis:{title:tipo}, barmode:'overlay', bargap:0.05});
+  }
+  else if(kind === 'box'){
+    const notch = document.getElementById('box_notch') && document.getElementById('box_notch').checked;
+    const data = [];
+    if(labels && factors.length){
+      const groups = {};
+      state.DS.forEach((r,i) => {
+        const v = parseFloat(r[col]);
+        if(isNaN(v)) return;
+        const g = labels[i];
+        if(!groups[g]) groups[g] = [];
+        groups[g].push(v);
+      });
+      Object.entries(groups).forEach(([g, vals]) => {
+        data.push({y:vals, type:'box', name:g, boxmean:false, notch:notch});
+      });
+    } else {
+      const v = getNumeric(col);
+      data.push({y:v, type:'box', name:'', boxmean:false, notch:notch, marker:{color:'blue'}});
+    }
+    Plotly.newPlot('box_plot', data, {...layoutBase, yaxis:{title:col}});
+  }
+}
+
+function renderAllPlots(){ ['scatter','dot','hist','box'].forEach(renderPlot); }
+
+['scatter_var','dot_var','hist_var','box_var'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => renderPlot(id.split('_')[0]));
+});
+document.getElementById('hist_tipo').addEventListener('change', () => renderPlot('hist'));
+document.getElementById('hist_bins').addEventListener('input', () => renderPlot('hist'));
+document.getElementById('box_notch').addEventListener('change', () => renderPlot('box'));
+document.getElementById('t2a_var1').addEventListener('change', () => { syncPairedSelects(); renderAllTests(); });
+document.getElementById('eq_var1').addEventListener('change', () => { syncPairedSelects(); renderAllTests(); });
+document.querySelectorAll('#sec-t1 select,#sec-t1 input,#sec-t2a select,#sec-t2a input,#sec-t2 select,#sec-t2 input,#sec-equiv select,#sec-equiv input,#sec-equiva select,#sec-equiva input,#sec-ftest select,#sec-ftest input,#sec-anova select,#sec-anova input,#sec-anova2 select,#sec-anova2 input,#sec-anova3 select,#sec-outliers select,#sec-power select,#sec-power input')
+  .forEach(el => el.addEventListener('change', renderAllTests));
+document.querySelectorAll('#sec-power input, #sec-power select').forEach(el => el.addEventListener('input', renderPower));
+
+document.getElementById('t1_test').addEventListener('change', e => {
+  document.getElementById('t1_sd_known_wrap').style.display = (e.target.value==='1') ? 'block' : 'none';
+});
+document.getElementById('t2a_test').addEventListener('change', e => {
+  document.getElementById('t2a_sd_known_wrap').style.display = (e.target.value==='1') ? 'block' : 'none';
+});
+document.getElementById('t2_test').addEventListener('change', e => {
+  const isZ = e.target.value === '1';
+  document.getElementById('t2_sd_known_wrap').style.display = isZ ? 'block' : 'none';
+  document.getElementById('t2_var_ug_wrap').style.display  = isZ ? 'none'  : 'block';
+  renderAllTests();
+});
+
+// =========================================================================
+// DISTRIBUTIONS
+// =========================================================================
+function plotDistribution(divId, dist, df, alfa, stat, xlabel){
+  const xs = [], ys = [];
+  for(let x = -6; x <= 6; x += 0.05){
+    xs.push(x);
+    ys.push(dist === 't' ? jStat.studentt.pdf(x, df) : jStat.normal.pdf(x, 0, 1));
+  }
+  const data = [{x:xs, y:ys, mode:'lines', line:{color:'black'}, name:'density'}];
+  if(alfa > 0 && alfa < 1){
+    const q = dist === 't' ? jStat.studentt.inv(1 - alfa/2, df) : jStat.normal.inv(1 - alfa/2, 0, 1);
+    const qL = -q;
+    const xsL = xs.filter(x => x <= qL);
+    const xsR = xs.filter(x => x >= q);
+    const ysL = xsL.map(x => dist==='t'?jStat.studentt.pdf(x,df):jStat.normal.pdf(x,0,1));
+    const ysR = xsR.map(x => dist==='t'?jStat.studentt.pdf(x,df):jStat.normal.pdf(x,0,1));
+    data.push({x:xsL, y:ysL, fill:'tozeroy', mode:'lines', line:{color:'blue'}, showlegend:false, fillcolor:'rgba(0,0,255,0.3)'});
+    data.push({x:xsR, y:ysR, fill:'tozeroy', mode:'lines', line:{color:'blue'}, showlegend:false, fillcolor:'rgba(0,0,255,0.3)'});
+  }
+  if(stat !== null && !isNaN(stat)){
+    data.push({x:[stat,stat], y:[0, dist==='t'?jStat.studentt.pdf(stat,df):jStat.normal.pdf(stat,0,1)], mode:'lines', line:{color:'green', width:2}, name:'statistic'});
+  }
+  const layout = {margin:{t:30,r:20,b:50,l:50}, xaxis:{title:xlabel||''}, yaxis:{title:'density'}, showlegend:false,
+    shapes:[{type:'line', x0:stat, x1:stat, y0:0, y1:Math.max(...ys), line:{color:'green', width:2}}]};
+  Plotly.newPlot(divId, data, layout);
+}
+
+function plotQQ(divId, values){
+  if(values.length < 3){ Plotly.purge(divId); return; }
+  const sorted = values.slice().sort((a,b)=>a-b);
+  const n = sorted.length;
+  const m = mean(sorted), s = sd(sorted);
+  const theoretical = sorted.map((_,i) => {
+    const p = (i + 0.5)/n;
+    return m + s * jStat.normal.inv(p, 0, 1);
+  });
+  const minX = Math.min(...theoretical), maxX = Math.max(...theoretical);
+  const data = [
+    {x:theoretical, y:sorted, mode:'markers', marker:{size:8, color:'blue'}, name:'data'},
+    {x:[minX,maxX], y:[minX,maxX], mode:'lines', line:{dash:'dash', color:'blue'}, name:'qq-line'}
+  ];
+  Plotly.newPlot(divId, data, {margin:{t:20,r:20,b:50,l:50}, xaxis:{title:'theoretical quantiles'}, yaxis:{title:'sample quantiles'}, showlegend:false});
+}
+
+// =========================================================================
+// TESTS
+// =========================================================================
+function renderAllTests(){
+  renderT1(); renderT2a(); renderT2(); renderEquiv(); renderEquiva();
+  renderFtest(); renderAnova1(); renderAnova2(); renderAnova3(); renderOutliers(); renderPower();
+}
+
+function renderT1(){
+  const col = document.getElementById('t1_var').value;
+  if(!col || !state.DS || !state.DS.length){
+    document.getElementById('t1_results').innerHTML = '';
+    document.getElementById('t1_shapiro').textContent = '';
+    Plotly.purge('t1_distr'); Plotly.purge('t1_qq');
+    return;
+  }
+  const testType = document.getElementById('t1_test').value;
+  const H0 = parseFloat(document.getElementById('t1_H0').value);
+  const alfa = parseFloat(document.getElementById('t1_alfa').value);
+  const v = getNumeric(col);
+  if(!v.length) return;
+  const n = v.length, m = mean(v), s = sd(v);
+  const sigma = testType === '1' ? parseFloat(document.getElementById('t1_sd_known').value) : s;
+  const df = n - 1;
+  const stat = (m - H0)/(sigma/Math.sqrt(n));
+  let p, dist;
+  if(testType === '1'){ p = 2*(1 - jStat.normal.cdf(Math.abs(stat),0,1)); dist='normal'; }
+  else { p = 2*(1 - jStat.studentt.cdf(Math.abs(stat), df)); dist='t'; }
+  plotDistribution('t1_distr', dist, df, alfa, stat, dist==='t'?'t':'z');
+  const q = dist==='t' ? jStat.studentt.inv(1-alfa/2, df) : jStat.normal.inv(1-alfa/2,0,1);
+  const ei = m - q*sigma/Math.sqrt(n);
+  const es = m + q*sigma/Math.sqrt(n);
+  document.getElementById('t1_results').innerHTML = `
+    <div class="stat-highlight">Sample mean: <b>${m.toFixed(4)}</b> &nbsp; | &nbsp;
+      ${dist==='t' ? `Sample std. dev.: <b>${s.toFixed(4)}</b> &nbsp; | &nbsp; df: ${df}` : `Known σ: ${sigma.toFixed(4)}`}</div>
+    <div class="stat-highlight">Statistic: <b>${stat.toFixed(4)}</b> &nbsp; | &nbsp; p-value: <b>${formatP(p)}</b></div>
+    <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}%: [${ei.toFixed(4)}, ${es.toFixed(4)}]</div>`;
+  plotQQ('t1_qq', v);
+  document.getElementById('t1_shapiro').textContent = formatSW(shapiroWilk(v));
+}
+
+function renderT2a(){
+  const c1 = document.getElementById('t2a_var1').value;
+  const c2 = document.getElementById('t2a_var2').value;
+  if(!c1 || !c2 || !state.DS) return;
+
+  const testType = document.getElementById('t2a_test').value;
+  const H0   = parseFloat(document.getElementById('t2a_H0').value);
+  const alfa = parseFloat(document.getElementById('t2a_alfa').value);
+
+  const diffs = [];
+  state.DS.forEach(r => {
+    const a = parseFloat(r[c1]), b = parseFloat(r[c2]);
+    if(!isNaN(a) && !isNaN(b)) diffs.push(a - b);
+  });
+  if(diffs.length < 2) return;
+
+  const n = diffs.length;
+  const m = mean(diffs);
+  const s = sd(diffs);
+  const df = n - 1;
+
+  if(testType === '1'){
+    // ---------- Z-test with known σ ----------
+    const sigma = parseFloat(document.getElementById('t2a_sd_known').value);
+    if(!isFinite(sigma) || sigma <= 0){
+      document.getElementById('t2a_results').innerHTML =
+        '<div class="alert alert-warning">Please enter a valid known σ &gt; 0</div>';
+      Plotly.purge('t2a_distr'); Plotly.purge('t2a_qq');
+      return;
+    }
+    const se   = sigma/Math.sqrt(n);
+    const stat = (m - H0)/se;
+    const p    = 2*(1 - jStat.normal.cdf(Math.abs(stat), 0, 1));
+
+    plotDistribution('t2a_distr', 'normal', 0, alfa, stat, 'z');
+
+    const q  = jStat.normal.inv(1 - alfa/2, 0, 1);
+    const ei = m - q*se;
+    const es = m + q*se;
+
+    document.getElementById('t2a_results').innerHTML = `
+      <div class="stat-highlight">Mean difference: <b>${m.toFixed(4)}</b> &nbsp;|&nbsp; Known σ: <b>${sigma.toFixed(4)}</b> &nbsp;|&nbsp; n: ${n}</div>
+      <div class="stat-highlight">Z statistic: <b>${stat.toFixed(4)}</b> &nbsp;|&nbsp; p-value: <b>${formatP(p)}</b></div>
+      <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}%: [${ei.toFixed(4)}, ${es.toFixed(4)}]</div>`;
+  } else {
+    // ---------- Paired t-test ----------
+    const se   = s/Math.sqrt(n);
+    const stat = (m - H0)/se;
+    const p    = 2*(1 - jStat.studentt.cdf(Math.abs(stat), df));
+
+    plotDistribution('t2a_distr', 't', df, alfa, stat, 't');
+
+    const q  = jStat.studentt.inv(1 - alfa/2, df);
+    const ei = m - q*se;
+    const es = m + q*se;
+
+    document.getElementById('t2a_results').innerHTML = `
+      <div class="stat-highlight">Mean difference: <b>${m.toFixed(4)}</b> &nbsp;|&nbsp; Std. dev.: <b>${s.toFixed(4)}</b> &nbsp;|&nbsp; n: ${n} &nbsp;|&nbsp; df: ${df}</div>
+      <div class="stat-highlight">t statistic: <b>${stat.toFixed(4)}</b> &nbsp;|&nbsp; p-value: <b>${formatP(p)}</b></div>
+      <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}%: [${ei.toFixed(4)}, ${es.toFixed(4)}]</div>`;
+  }
+
+  // QQ plot + Shapiro restano validi in entrambi i casi
+  plotQQ('t2a_qq', diffs);
+  document.getElementById('t2a_shapiro').textContent = formatSW(shapiroWilk(diffs));
+}
+
+function renderT2(){
+  const colY = document.getElementById('t2_var1').value;
+  const colG = document.getElementById('t2_var2').value;
+  if(!colY || !colG || !state.DS) return;
+  const testType = document.getElementById('t2_test').value;
+  const varUg = document.getElementById('t2_var_ug').value;
+  const H0 = parseFloat(document.getElementById('t2_H0').value);
+  const alfa = parseFloat(document.getElementById('t2_alfa').value);
+
+  const groups = {};
+  state.DS.forEach(r => {
+    const y = parseFloat(r[colY]);
+    const g = r[colG];
+    if(isNaN(y)) return;
+    if(!groups[g]) groups[g] = [];
+    groups[g].push(y);
+  });
+  const keys = Object.keys(groups);
+  if(keys.length !== 2){
+    document.getElementById('t2_results').innerHTML =
+      '<div class="alert alert-warning">The group variable must have exactly 2 levels</div>';
+    Plotly.purge('t2_distr'); Plotly.purge('t2_qq1'); Plotly.purge('t2_qq2');
+    return;
+  }
+  const [g1,g2] = keys;
+  const v1 = groups[g1], v2 = groups[g2];
+  const n1 = v1.length, n2 = v2.length;
+  const m1 = mean(v1), m2 = mean(v2);
+  const s1 = sd(v1), s2 = sd(v2);
+
+  if(testType === '1'){
+    // ---------- Z-test with known σ for both groups ----------
+    const sd1 = parseFloat(document.getElementById('t2_sd_known1').value);
+    const sd2 = parseFloat(document.getElementById('t2_sd_known2').value);
+    if(!isFinite(sd1) || sd1 <= 0 || !isFinite(sd2) || sd2 <= 0){
+      document.getElementById('t2_results').innerHTML =
+        '<div class="alert alert-warning">Please enter valid known σ values (&gt; 0) for both groups</div>';
+      Plotly.purge('t2_distr');
+      return;
+    }
+    const se   = Math.sqrt(sd1*sd1/n1 + sd2*sd2/n2);
+    const stat = (m1 - m2 - H0)/se;
+    const p    = 2*(1 - jStat.normal.cdf(Math.abs(stat), 0, 1));
+
+    plotDistribution('t2_distr','normal',0,alfa,stat,'z');
+
+    const q  = jStat.normal.inv(1 - alfa/2, 0, 1);
+    const ei = (m1 - m2) - q*se;
+    const es = (m1 - m2) + q*se;
+
+    document.getElementById('t2_results').innerHTML = `
+      <div class="stat-highlight">Group 1 (${g1}): m=${m1.toFixed(4)}, n=${n1}, known σ₁=${sd1.toFixed(4)}</div>
+      <div class="stat-highlight">Group 2 (${g2}): m=${m2.toFixed(4)}, n=${n2}, known σ₂=${sd2.toFixed(4)}</div>
+      <div class="stat-highlight">Z: <b>${stat.toFixed(4)}</b> | p-value: <b>${formatP(p)}</b></div>
+      <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}%: [${ei.toFixed(4)}, ${es.toFixed(4)}]</div>`;
+  } else {
+    // ---------- T-test ----------
+    let sc, dof, stat, se;
+    if(varUg === '1'){
+      dof = n1 + n2 - 2;
+      sc = Math.sqrt(((n1-1)*s1*s1 + (n2-1)*s2*s2)/(n1+n2-2));
+      se = sc*Math.sqrt(1/n1 + 1/n2);
+      stat = (m1 - m2 - H0)/se;
+    } else {
+      dof = Math.pow(s1*s1/n1 + s2*s2/n2, 2) /
+            (Math.pow(s1*s1/n1, 2)/(n1-1) + Math.pow(s2*s2/n2, 2)/(n2-1));
+      se = Math.sqrt(s1*s1/n1 + s2*s2/n2);
+      stat = (m1 - m2 - H0)/se;
+    }
+    const p = 2*(1 - jStat.studentt.cdf(Math.abs(stat), dof));
+    plotDistribution('t2_distr','t',dof,alfa,stat,'t');
+    const q = jStat.studentt.inv(1 - alfa/2, dof);
+    document.getElementById('t2_results').innerHTML = `
+      <div class="stat-highlight">Group 1 (${g1}): m=${m1.toFixed(4)}, s=${s1.toFixed(4)}, n=${n1}</div>
+      <div class="stat-highlight">Group 2 (${g2}): m=${m2.toFixed(4)}, s=${s2.toFixed(4)}, n=${n2}</div>
+      <div class="stat-highlight">${varUg==='1'?'Pooled σ':'Welch'} — t: <b>${stat.toFixed(4)}</b>, df: <b>${dof.toFixed(2)}</b>, p-value: <b>${formatP(p)}</b></div>
+      <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}%: [${(m1-m2-q*se).toFixed(4)}, ${(m1-m2+q*se).toFixed(4)}]</div>`;
+  }
+
+  plotQQ('t2_qq1', v1);
+  plotQQ('t2_qq2', v2);
+  document.getElementById('t2_shapiro1').textContent = `Group 1 (${g1}): ` + formatSW(shapiroWilk(v1));
+  document.getElementById('t2_shapiro2').textContent = `Group 2 (${g2}): ` + formatSW(shapiroWilk(v2));
+}
+
+function renderEquiv(){
+  const c1 = document.getElementById('eq_var1').value;
+  const c2 = document.getElementById('eq_var2').value;
+  if(!c1 || !c2 || !state.DS) return;
+  const delta = parseFloat(document.getElementById('eq_delta').value);
+  const alfa = parseFloat(document.getElementById('eq_alfa').value);
+  const diffs = [];
+  state.DS.forEach(r => {
+    const a = parseFloat(r[c1]), b = parseFloat(r[c2]);
+    if(!isNaN(a) && !isNaN(b)) diffs.push(a-b);
+  });
+  if(diffs.length < 2) return;
+  const n = diffs.length, m = mean(diffs), s = sd(diffs), df = n-1;
+  const se = s/Math.sqrt(n);
+  const t1 = (m + delta)/se;
+  const t2 = (m - delta)/se;
+  const p1 = 1 - jStat.studentt.cdf(t1, df);
+  const p2 = jStat.studentt.cdf(t2, df);
+  const pval = Math.max(p1, p2);
+  const q = jStat.studentt.inv(1-alfa, df);
+  const ei = m - q*se;
+  const es = m + q*se;
+
+  const layout = {
+    margin:{t:30,r:20,b:50,l:50},
+    xaxis:{title:'mean difference', range:[-2*delta, 2*delta]},
+    yaxis:{showticklabels:false, range:[-1,1]},
+    shapes:[
+      {type:'line', x0:-delta, x1:-delta, y0:-0.5, y1:0.5, line:{color:'blue', dash:'dash'}},
+      {type:'line', x0:delta, x1:delta, y0:-0.5, y1:0.5, line:{color:'blue', dash:'dash'}}
+    ]
+  };
+  Plotly.newPlot('eq_intconf', [{x:[ei,es], y:[0,0], mode:'lines+markers',
+    marker:{size:12, color:'green'}, line:{color:'green', width:3}}], layout);
+
+  const equiv = pval < alfa;
+  document.getElementById('eq_results').innerHTML = `
+    <div class="stat-highlight">Mean difference: <b>${m.toFixed(4)}</b> | s: ${s.toFixed(4)} | n: ${n}</div>
+    <div class="stat-highlight">Test 1 (H₁: μd > -δ): t=${t1.toFixed(4)}, p=${formatP(p1)}</div>
+    <div class="stat-highlight">Test 2 (H₁: μd < δ): t=${t2.toFixed(4)}, p=${formatP(p2)}</div>
+    <div class="stat-highlight"><b>Overall p-value: ${formatP(pval)}</b> — ${equiv?'✅ Equivalent':'❌ Not equivalent'} (δ=${delta})</div>
+    <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}%: [${ei.toFixed(4)}, ${es.toFixed(4)}]</div>`;
+}
+
+function renderEquiva(){
+  const colY = document.getElementById('eqa_var1').value;
+  const colG = document.getElementById('eqa_var2').value;
+  if(!colY || !colG || !state.DS) return;
+  const delta = parseFloat(document.getElementById('eqa_delta').value);
+  const alfa = parseFloat(document.getElementById('eqa_alfa').value);
+  const groups = {};
+  state.DS.forEach(r => {
+    const y = parseFloat(r[colY]), g = r[colG];
+    if(isNaN(y)) return;
+    if(!groups[g]) groups[g] = [];
+    groups[g].push(y);
+  });
+  const keys = Object.keys(groups);
+  if(keys.length !== 2){
+    document.getElementById('eqa_results').innerHTML = '<div class="alert alert-warning">The group variable must have exactly 2 levels</div>';
+    Plotly.purge('eqa_intconf'); return;
+  }
+  const [g1,g2] = keys;
+  const v1 = groups[g1], v2 = groups[g2];
+  const n1 = v1.length, n2 = v2.length;
+  const m1 = mean(v1), m2 = mean(v2);
+  const s1 = sd(v1), s2 = sd(v2);
+  const dof = Math.pow(s1*s1/n1+s2*s2/n2,2)/(Math.pow(s1*s1/n1,2)/(n1-1)+Math.pow(s2*s2/n2,2)/(n2-1));
+  const se = Math.sqrt(s1*s1/n1+s2*s2/n2);
+  const md = m1-m2;
+  const t1 = (md + delta)/se;
+  const t2 = (md - delta)/se;
+  const p1 = 1 - jStat.studentt.cdf(t1, dof);
+  const p2 = jStat.studentt.cdf(t2, dof);
+  const pval = Math.max(p1, p2);
+  const q = jStat.studentt.inv(1-alfa, dof);
+  const ei = md - q*se, es = md + q*se;
+
+  const layout = {
+    margin:{t:30,r:20,b:50,l:50},
+    xaxis:{title:'mean difference', range:[-2*delta, 2*delta]},
+    yaxis:{showticklabels:false, range:[-1,1]},
+    shapes:[
+      {type:'line', x0:-delta, x1:-delta, y0:-0.5, y1:0.5, line:{color:'blue', dash:'dash'}},
+      {type:'line', x0:delta, x1:delta, y0:-0.5, y1:0.5, line:{color:'blue', dash:'dash'}}
+    ]
+  };
+  Plotly.newPlot('eqa_intconf', [{x:[ei,es], y:[0,0], mode:'lines+markers', marker:{size:12,color:'green'}, line:{color:'green', width:3}}], layout);
+
+  const equiv = pval < alfa;
+  document.getElementById('eqa_results').innerHTML = `
+    <div class="stat-highlight">Group 1 (${g1}): m=${m1.toFixed(4)}, s=${s1.toFixed(4)}, n=${n1}</div>
+    <div class="stat-highlight">Group 2 (${g2}): m=${m2.toFixed(4)}, s=${s2.toFixed(4)}, n=${n2}</div>
+    <div class="stat-highlight">Test 1 (H₁: μ₁-μ₂ > -δ): t=${t1.toFixed(4)}, p=${formatP(p1)}</div>
+    <div class="stat-highlight">Test 2 (H₁: μ₁-μ₂ < δ): t=${t2.toFixed(4)}, p=${formatP(p2)}</div>
+    <div class="stat-highlight"><b>p-value: ${formatP(pval)}</b> — ${equiv?'✅ Equivalent':'❌ Not equivalent'} (δ=${delta})</div>
+    <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}%: [${ei.toFixed(4)}, ${es.toFixed(4)}]</div>`;
+}
+
+function renderFtest(){
+  const colY = document.getElementById('f_var1').value;
+  const colG = document.getElementById('f_var2').value;
+  if(!colY || !colG || !state.DS) return;
+  const alfa = parseFloat(document.getElementById('f_alfa').value);
+  const groups = {};
+  state.DS.forEach(r => {
+    const y = parseFloat(r[colY]), g = r[colG];
+    if(isNaN(y)) return;
+    if(!groups[g]) groups[g] = [];
+    groups[g].push(y);
+  });
+  const keys = Object.keys(groups);
+  if(keys.length !== 2){
+    document.getElementById('f_results').innerHTML = '<div class="alert alert-warning">Two groups required</div>';
+    Plotly.purge('f_distr');
+    Plotly.purge('f_qq1'); Plotly.purge('f_qq2');
+    document.getElementById('f_shapiro1').textContent = '';
+    document.getElementById('f_shapiro2').textContent = '';
+    return;
+  }
+  const [g1,g2] = keys;
+  const v1 = groups[g1], v2 = groups[g2];
+  const s1 = sd(v1), s2 = sd(v2);
+  const dof1 = v1.length-1, dof2 = v2.length-1;
+  const F = (s1*s1)/(s2*s2);
+  const Fq = Math.max(F, 1/F);
+  const pval = 2*Math.min(jStat.centralF.cdf(Fq, dof1, dof2), 1-jStat.centralF.cdf(Fq, dof1, dof2));
+
+  // ----- Curve sampling -----
+  const fLowQ  = jStat.centralF.inv(alfa/2,     dof1, dof2);
+  const fHighQ = jStat.centralF.inv(1 - alfa/2, dof1, dof2);
+  const xMax = Math.max(10, isFinite(fHighQ) ? fHighQ*1.25 : 10, isFinite(F) ? F*1.5 : 10);
+  const nPts = 600;
+  const xs = [], ys = [];
+  for(let i = 0; i <= nPts; i++){
+    const x = 0.001 + (xMax - 0.001) * i / nPts;
+    xs.push(x);
+    ys.push(jStat.centralF.pdf(x, dof1, dof2));
+  }
+  const maxY = Math.max(...ys);
+
+  const traces = [{x:xs, y:ys, mode:'lines', name:'F dist', line:{color:'black'}}];
+
+  // ----- Rejection regions (two-tailed at level alfa) -----
+  if(alfa > 0 && alfa < 1 && isFinite(fLowQ) && isFinite(fHighQ)){
+    const xsL = xs.filter(x => x <= fLowQ);
+    const xsR = xs.filter(x => x >= fHighQ);
+    const ysL = xsL.map(x => jStat.centralF.pdf(x, dof1, dof2));
+    const ysR = xsR.map(x => jStat.centralF.pdf(x, dof1, dof2));
+
+    if(xsL.length){
+      traces.push({
+        x: xsL, y: ysL, fill:'tozeroy', mode:'lines',
+        line:{color:'blue'}, showlegend:false,
+        fillcolor:'rgba(0,0,255,0.3)'
+      });
+    }
+    if(xsR.length){
+      traces.push({
+        x: xsR, y: ysR, fill:'tozeroy', mode:'lines',
+        line:{color:'blue'}, showlegend:false,
+        fillcolor:'rgba(0,0,255,0.3)'
+      });
+    }
+  }
+
+  // ----- Statistic marker -----
+  const shapes = [];
+  if(isFinite(F)){
+    shapes.push({
+      type:'line', x0:F, x1:F, y0:0, y1:maxY,
+      line:{color:'green', width:2}
+    });
+  }
+
+  Plotly.newPlot('f_distr', traces,
+    {margin:{t:30,r:20,b:50,l:50},
+     xaxis:{title:'F'}, yaxis:{title:'density'},
+     showlegend:false,
+     shapes});
+
+  const qInv  = jStat.centralF.inv(1-alfa/2, dof1, dof2);
+  const qInvL = jStat.centralF.inv(alfa/2,   dof1, dof2);
+  const ei = F/qInv, es = F/qInvL;
+  document.getElementById('f_results').innerHTML = `
+    <div class="stat-highlight">Group 1 (${g1}): s²=${(s1*s1).toFixed(4)}, n=${v1.length}</div>
+    <div class="stat-highlight">Group 2 (${g2}): s²=${(s2*s2).toFixed(4)}, n=${v2.length}</div>
+    <div class="stat-highlight">F = ${F.toFixed(4)}, df=(${dof1},${dof2}), p-value = <b>${formatP(pval)}</b></div>
+    <div class="stat-highlight">CI ${(100*(1-alfa)).toFixed(1)}% for σ₁²/σ₂²: [${ei.toFixed(4)}, ${es.toFixed(4)}]</div>`;
+
+  // ----- QQ plot + Shapiro-Wilk per ciascun gruppo -----
+  plotQQ('f_qq1', v1);
+  plotQQ('f_qq2', v2);
+  document.getElementById('f_shapiro1').textContent = `Group 1 (${g1}): ` + formatSW(shapiroWilk(v1));
+  document.getElementById('f_shapiro2').textContent = `Group 2 (${g2}): ` + formatSW(shapiroWilk(v2));
+}
+
+function renderAnova1(){
+  const colY = document.getElementById('a1_var1').value;
+  const colG = document.getElementById('a1_var2').value;
+  if(!colY || !colG || !state.DS) return;
+  const alfa = parseFloat(document.getElementById('a1_alfa').value);
+  const groups = {};
+  state.DS.forEach(r => {
+    const y = parseFloat(r[colY]), g = r[colG];
+    if(isNaN(y)) return;
+    if(!groups[g]) groups[g] = [];
+    groups[g].push(y);
+  });
+  const keys = Object.keys(groups);
+  const k = keys.length;
+  const N = keys.reduce((a,g)=>a+groups[g].length, 0);
+  if(k < 2 || N <= k) return;
+  const grandMean = keys.reduce((a,g)=>a+groups[g].reduce((x,y)=>x+y,0),0)/N;
+  let SSB = 0, SSW = 0;
+  keys.forEach(g => {
+    const ng = groups[g].length;
+    const mg = mean(groups[g]);
+    SSB += ng * (mg - grandMean)**2;
+    groups[g].forEach(y => { SSW += (y - mg)**2; });
+  });
+  const dfB = k - 1, dfW = N - k;
+  const MSB = SSB/dfB, MSW = SSW/dfW;
+  const F = MSB/MSW;
+  const pval = 1 - jStat.centralF.cdf(F, dfB, dfW);
+
+  const xs = [], ys = [];
+  for(let x = 0.01; x <= 10; x += 0.05){
+    xs.push(x);
+    ys.push(jStat.centralF.pdf(x, dfB, dfW));
+  }
+  Plotly.newPlot('a1_distr',
+    [{x:xs, y:ys, mode:'lines', name:'F dist'}],
+    {margin:{t:30,r:20,b:50,l:50},
+     xaxis:{title:'F'}, yaxis:{title:'density'},
+     shapes:[{type:'line', x0:F, x1:F, y0:0, y1:Math.max(...ys), line:{color:'green', width:2}}]});
+
+  let tbl = '<table class="table table-sm table-bordered"><thead class="table-dark"><tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p</th></tr></thead><tbody>';
+  tbl += `<tr><td>Between groups</td><td>${SSB.toFixed(4)}</td><td>${dfB}</td><td>${MSB.toFixed(4)}</td><td><b>${F.toFixed(4)}</b></td><td><b>${formatP(pval)}</b></td></tr>`;
+  tbl += `<tr><td>Within groups</td><td>${SSW.toFixed(4)}</td><td>${dfW}</td><td>${MSW.toFixed(4)}</td><td></td><td></td></tr>`;
+  tbl += `<tr><td>Total</td><td>${(SSB+SSW).toFixed(4)}</td><td>${N-1}</td><td></td><td></td><td></td></tr>`;
+  tbl += '</tbody></table>';
+  document.getElementById('a1_results').innerHTML = tbl;
+
+  const tukeyRes = tukeyHSD_R(groups, MSW, dfW, alfa);
+document.getElementById('a1_tukey').innerHTML = renderTukeyTable(tukeyRes, alfa);
+plotTukey('a1_tukey_plot', tukeyRes);
+
+  const residuals = [];
+  keys.forEach(g => {
+    const mg = mean(groups[g]);
+    groups[g].forEach(y => residuals.push(y-mg));
+  });
+  plotQQ('a1_qq', residuals);
+  document.getElementById('a1_shapiro').textContent = 'Shapiro-Wilk residuals: ' + formatSW(shapiroWilk(residuals));
+
+  renderHomoscedasticityTests(groups);
+}
+
+// =========================================================================
+// Studentized range distribution (ptukey / qtukey) — R stats::TukeyHSD compatible
+// =========================================================================
+
+// P(range of k i.i.d. N(0,1) <= r)
+function normalRangeCDF(r, k){
+  if(r <= 0) return 0;
+  const N = 110;
+  const zMin = -8.5, zMax = 8.5;
+  const h = (zMax - zMin) / N;
+  let sum = 0;
+  for(let i = 0; i <= N; i++){
+    const z = zMin + i*h;
+    const w = (i === 0 || i === N) ? 0.5 : 1;
+    const phi = jStat.normal.pdf(z, 0, 1);
+    const dcdf = jStat.normal.cdf(z + r, 0, 1) - jStat.normal.cdf(z, 0, 1);
+    sum += w * phi * Math.pow(dcdf, k - 1);
+  }
+  return Math.min(1, k * sum * h);
+}
+
+// pdf of Y = sqrt(chi2_df / df)
+function pdfChiScaled(y, df){
+  if(y <= 1e-12) return 0;
+  const lp = Math.log(2)
+           + (df/2) * Math.log(df/2)
+           + (df - 1) * Math.log(y)
+           - df * y * y / 2
+           - jStat.gammaln(df / 2);
+  return Math.exp(lp);
+}
+
+// CDF of studentized range: P(Q <= q ; k means, df)
+function ptukey(q, k, df){
+  if(q <= 0) return 0;
+  if(!isFinite(q)) return 1;
+  if(df < 1) return NaN;
+  const yMax = Math.max(6, 1 + 10 / Math.sqrt(df));
+  const N = 140;
+  const h  = yMax / N;
+  let sum = 0;
+  for(let i = 0; i < N; i++){
+    const y = (i + 0.5) * h;              // midpoint rule
+    sum += pdfChiScaled(y, df) * normalRangeCDF(q * y, k);
+  }
+  return Math.min(1, sum * h);
+}
+
+// Inverse CDF (bisection) — qtukey
+function qtukey(p, k, df){
+  if(p <= 0) return 0;
+  if(p >= 1) return Infinity;
+  let lo = 0, hi = 30;
+  while(ptukey(hi, k, df) < p && hi < 1e4) hi *= 2;
+  for(let it = 0; it < 70; it++){
+    const mid = (lo + hi) / 2;
+    if(ptukey(mid, k, df) < p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// =========================================================================
+// R-compatible TukeyHSD
+//   diff_ij = mean_j - mean_i
+//   SE_ij   = sqrt(MSE/2 * (1/n_i + 1/n_j))
+//   CI      = diff ± qtukey(1-α, k, df) * SE
+//   p       = P(Q > |diff|/SE ; k, df)   (upper tail)
+// =========================================================================
+function tukeyHSD_R(groups, MSW, dfW, alfa){
+  // R sorts factor levels alphabetically (as.factor on character)
+  const keys  = Object.keys(groups).slice().sort();
+  const k     = keys.length;
+  const means = keys.map(g => mean(groups[g]));
+  const ns    = keys.map(g => groups[g].length);
+  const qcrit = qtukey(1 - alfa, k, dfW);
+
+  const rows = [];
+  for(let i = 0; i < k - 1; i++){
+    for(let j = i + 1; j < k; j++){
+      const diff = means[j] - means[i];                     // R: Mn[j] - Mn[i]
+      const se   = Math.sqrt(MSW / ns[i] / 2 + MSW / ns[j] / 2);
+      const stat = Math.abs(diff) / se;
+      const p    = 1 - ptukey(stat, k, dfW);                // upper tail
+      rows.push({
+        label: `${keys[j]}-${keys[i]}`,
+        diff,
+        lo: diff - qcrit * se,
+        hi: diff + qcrit * se,
+        p
+      });
+    }
+  }
+  return { rows, qcrit, keys, means, ns };
+}
+
+// Tabella in stile R: diff | lwr | upr | p adj
+function renderTukeyTable(result, alfa){
+  let html = `<b>Tukey multiple comparisons of means</b> — ` +
+             `${(100*(1-alfa)).toFixed(0)}% family-wise confidence level<br>`;
+  html += `<div class="small text-muted mb-2">Fit: aov(y ~ gr)</div>`;
+  html += '<table class="table table-sm table-bordered"><thead class="table-dark">';
+  html += '<tr><th>Pair</th><th>diff</th><th>lwr</th><th>upr</th><th>p adj</th><th>Sig.</th></tr></thead><tbody>';
+  result.rows.forEach(r => {
+    html += `<tr>
+      <td>${r.label}</td>
+      <td>${r.diff.toFixed(4)}</td>
+      <td>${r.lo.toFixed(4)}</td>
+      <td>${r.hi.toFixed(4)}</td>
+      <td>${formatP(r.p)}</td>
+      <td>${r.p < alfa ? '*' : ''}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+// Grafico stile plot(TukeyHSD(mod)) — CI orizzontali con linea a 0
+function plotTukey(divId, result){
+  const rows = result.rows;
+  if(!rows.length){ Plotly.purge(divId); return; }
+  const labels = rows.map(r => r.label);
+  const traces = [];
+
+  // Segmenti CI (uno per confronto)
+  rows.forEach(r => {
+    traces.push({
+      x: [r.lo, r.hi], y: [r.label, r.label],
+      mode: 'lines',
+      line: {color: 'steelblue', width: 3},
+      showlegend: false, hoverinfo: 'skip'
+    });
+  });
+
+  // Punti ai diff
+  traces.push({
+    x: rows.map(r => r.diff),
+    y: labels,
+    mode: 'markers',
+    marker: {color: 'steelblue', size: 10, line: {color:'#2c3e50', width:1}},
+    showlegend: false,
+    hovertemplate: 'diff = %{x:.4f}<extra>%{y}</extra>'
+  });
+
+  const layout = {
+    margin: {t: 30, r: 20, b: 50, l: 100},
+    xaxis: {title: 'Difference in means',
+            zeroline: true, zerolinecolor: 'red', zerolinewidth: 2},
+    yaxis: {title: '', type: 'category',
+            categoryorder: 'array', categoryarray: labels.slice().reverse()},
+    shapes: [{
+      type: 'line', xref: 'x', yref: 'paper',
+      x0: 0, x1: 0, y0: 0, y1: 1,
+      line: {color: 'red', width: 1.5, dash: 'dot'}
+    }]
+  };
+  Plotly.newPlot(divId, traces, layout);
+}
+
+// =========================================================================
+// HOMOGENEITY OF VARIANCE TESTS — R-compatible implementations
+// =========================================================================
+
+// Helper: median (R-compatible)
+function medianJS(a){
+  if(!a.length) return NaN;
+  const s = a.slice().sort((x, y) => x - y);
+  const n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : (s[n/2 - 1] + s[n/2]) / 2;
+}
+
+// Helper: rank with ties averaged (R's rank(ties.method="average"))
+function rankWithTies(arr){
+  const n = arr.length;
+  const idx = arr.map((v, i) => ({v, i})).sort((a, b) => a.v - b.v);
+  const ranks = new Array(n);
+  let i = 0;
+  while(i < n){
+    let j = i;
+    while(j < n - 1 && idx[j + 1].v === idx[i].v) j++;
+    const avg = (i + j) / 2 + 1;   // 1-based average
+    for(let l = i; l <= j; l++) ranks[idx[l].i] = avg;
+    i = j + 1;
+  }
+  return ranks;
+}
+
+// Helper: one-way ANOVA F from already-grouped data
+function anovaFOnGroups(groups){
+  const keys = Object.keys(groups);
+  const k = keys.length;
+  const all = keys.flatMap(g => groups[g]);
+  const N = all.length;
+  const grandMean = mean(all);
+  let SSB = 0, SSW = 0;
+  keys.forEach(g => {
+    const mg = mean(groups[g]);
+    const ng = groups[g].length;
+    SSB += ng * (mg - grandMean) ** 2;
+    groups[g].forEach(x => { SSW += (x - mg) ** 2; });
+  });
+  const df1 = k - 1, df2 = N - k;
+  if(df1 < 1 || df2 < 1) return {F: NaN, df1, df2, p: NaN};
+  const F = (SSB / df1) / (SSW / df2);
+  const p = 1 - jStat.centralF.cdf(F, df1, df2);
+  return {F, df1, df2, p};
+}
+
+// Helper: chi-square random sampler (integer df)
+// Box–Muller for small df, Wilson–Hilferty for large df
+function chisqRandom(df){
+  if(df <= 0) return 0;
+  if(df <= 50){
+    let sum = 0;
+    for(let i = 0; i < df; i++){
+      let u1 = Math.random(), u2 = Math.random();
+      while(u1 < 1e-300) u1 = Math.random();
+      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      sum += z * z;
+    }
+    return sum;
+  }
+  // Wilson-Hilferty approximation
+  let u1 = Math.random(), u2 = Math.random();
+  while(u1 < 1e-300) u1 = Math.random();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  const t = 1 - 2 / (9 * df) + z * Math.sqrt(2 / (9 * df));
+  return df * t * t * t;
+}
+
+// =========================================================================
+// Bartlett test — R: stats::bartlett.test(formula, data)
+//   B = ((N-k)·ln(sp²) - Σ(nᵢ-1)·ln(sᵢ²)) / C
+//   C = 1 + (1/(3(k-1)))·(Σ 1/(nᵢ-1) - 1/(N-k))
+//   p = P(χ²_{k-1} > B)
+// =========================================================================
+function bartlettTest(groups){
+  const keys = Object.keys(groups).slice().sort();
+  const k = keys.length;
+  const Ni = keys.map(g => groups[g].length);
+  const si2 = keys.map(g => variance(groups[g]));
+  const N = Ni.reduce((a, b) => a + b, 0);
+
+  const sp2 = keys.reduce((a, g, i) => a + (Ni[i] - 1) * si2[i], 0) / (N - k);
+  const num = (N - k) * Math.log(sp2)
+            - keys.reduce((a, g, i) => a + (Ni[i] - 1) * Math.log(si2[i]), 0);
+  const den = 1 + (1 / (3 * (k - 1)))
+            * (keys.reduce((a, g, i) => a + 1 / (Ni[i] - 1), 0) - 1 / (N - k));
+
+  const chi2 = num / den;
+  const p = 1 - jStat.chisquare.cdf(chi2, k - 1);
+  return {chi2, df: k - 1, p};
+}
+
+// =========================================================================
+// Levene test — R: car::leveneTest(formula, data) — default center = median
+//   Brown–Forsythe variant: z_ij = |y_ij − median(group_i)|
+//   Then standard one-way ANOVA F-test on z_ij.
+//   p = P(F_{k-1, N-k} > F_obs)
+// =========================================================================
+function leveneTest(groups){
+  const keys = Object.keys(groups).slice().sort();
+  const zgroups = {};
+  keys.forEach(g => {
+    const med = medianJS(groups[g]);
+    zgroups[g] = groups[g].map(x => Math.abs(x - med));
+  });
+  return anovaFOnGroups(zgroups);
+}
+
+// =========================================================================
+// Fligner–Killeen test — R: stats::fligner.test(formula, data)
+//   1) z_ij = |y_ij − median(group_i)|
+//   2) r_ij = rank(z_ij) (ties averaged)
+//   3) X² = (Σ rᵢ²/nᵢ − N(N+1)²/4) / (N(N+1)/12)
+//   4) p = P(χ²_{k-1} > X²)
+// =========================================================================
+function flignerTest(groups){
+  const keys = Object.keys(groups).slice().sort();
+  const k = keys.length;
+  const allAbs = [];
+  const sizes = [];
+
+  keys.forEach(g => {
+    const med = medianJS(groups[g]);
+    groups[g].forEach(x => allAbs.push(Math.abs(x - med)));
+    sizes.push(groups[g].length);
+  });
+  const N = allAbs.length;
+  const ranks = rankWithTies(allAbs);
+
+  // Sum of ranks per group
+  const Ri = [];
+  let idx = 0;
+  for(let i = 0; i < k; i++){
+    let s = 0;
+    for(let j = 0; j < sizes[i]; j++) s += ranks[idx++];
+    Ri.push(s);
+  }
+
+  const sumRiSqOverNi = Ri.reduce((a, ri, i) => a + ri * ri / sizes[i], 0);
+  const X2 = (sumRiSqOverNi - N * (N + 1) * (N + 1) / 4)
+           / (N * (N + 1) / 12);
+  const p = 1 - jStat.chisquare.cdf(X2, k - 1);
+  return {X2, df: k - 1, p};
+}
+
+// =========================================================================
+// Breusch–Pagan test — R: lmtest::bptest(aov_model)
+//   Aux regression: e²ᵢ ~ group indicators (design matrix without intercept)
+//   LM = n · R²_aux  ~  χ²_{k-1}
+// =========================================================================
+function bptest(groups){
+  const keys = Object.keys(groups).slice().sort();
+  const k = keys.length;
+
+  const residuals = [];
+  const sizes = [];
+  keys.forEach(g => {
+    const mg = mean(groups[g]);
+    groups[g].forEach(y => residuals.push(y - mg));
+    sizes.push(groups[g].length);
+  });
+  const n = residuals.length;
+  const e2 = residuals.map(e => e * e);
+
+  // Regroup squared residuals
+  const e2Groups = {};
+  let idx = 0;
+  keys.forEach((g, i) => {
+    e2Groups[g] = [];
+    for(let j = 0; j < sizes[i]; j++) e2Groups[g].push(e2[idx++]);
+  });
+
+  const gm = mean(e2);
+  let SSB = 0, SSW = 0;
+  keys.forEach(g => {
+    const mg = mean(e2Groups[g]);
+    const ng = e2Groups[g].length;
+    SSB += ng * (mg - gm) ** 2;
+    e2Groups[g].forEach(x => { SSW += (x - mg) ** 2; });
+  });
+  const SST = SSB + SSW;
+  const R2 = SST > 0 ? SSB / SST : 0;
+  const LM = n * R2;
+  const df = k - 1;
+  const p = 1 - jStat.chisquare.cdf(LM, df);
+  return {LM, df, p, n, R2};
+}
+
+// =========================================================================
+// Cochran test — R: outliers::cochran.test(aov_model, data)
+//   C = max(sᵢ²) / Σ sᵢ²
+//   p-value via Monte Carlo on the distribution of max(χ²) / Σχ²
+//   (exact distribution is the max of a Dirichlet(ν/2,...,ν/2) — MC is
+//    accurate to ~0.5% with 10,000 samples)
+// =========================================================================
+function cochranTest(groups, nSim = 10000){
+  const keys = Object.keys(groups).slice().sort();
+  const k = keys.length;
+  if(k < 2) return {C: NaN, p: NaN, k, ok: false, message: 'Need ≥ 2 groups'};
+
+  const ns = keys.map(g => groups[g].length);
+  const dfs = ns.map(n => n - 1);
+  const equalSizes = ns.every(n => n === ns[0]);
+
+  const variances = keys.map(g => variance(groups[g]));
+  const sumVar = variances.reduce((a, b) => a + b, 0);
+  const C = Math.max(...variances) / sumVar;
+
+  if(dfs.some(d => d < 1)){
+    return {C, p: NaN, k, equalSizes, ok: false, message: 'Insufficient df'};
+  }
+
+  // Adaptive simulation count for large problems
+  const totalWork = dfs.reduce((a, d) => a + Math.min(d, 50), 0) * k;
+  if(totalWork > 500){
+    nSim = Math.max(3000, Math.floor(nSim * 500 / totalWork));
+  }
+
+  // Monte Carlo: C = max(χ²ᵢ) / Σ χ²ᵢ
+  let count = 0;
+  for(let i = 0; i < nSim; i++){
+    let maxX = -Infinity, sumX = 0;
+    for(let j = 0; j < k; j++){
+      const x = chisqRandom(dfs[j]);
+      sumX += x;
+      if(x > maxX) maxX = x;
+    }
+    if(maxX / sumX >= C - 1e-12) count++;
+  }
+  const p = count / nSim;
+  return {C, p, k, equalSizes, ok: true, nSim};
+}
+
+// =========================================================================
+// Display table — all 5 tests
+// =========================================================================
+function renderHomoscedasticityTests(groups, targetId = 'a1_tests_var'){
+  let bart, lev, flig, bp, coch;
+  try { bart = bartlettTest(groups); } catch(e){ bart = {chi2:NaN, df:NaN, p:NaN}; }
+  try { lev  = leveneTest(groups);   } catch(e){ lev  = {F:NaN, df1:NaN, df2:NaN, p:NaN}; }
+  try { flig = flignerTest(groups);  } catch(e){ flig = {X2:NaN, df:NaN, p:NaN}; }
+  try { bp   = bptest(groups);       } catch(e){ bp   = {LM:NaN, df:NaN, p:NaN}; }
+  try { coch = cochranTest(groups);  } catch(e){ coch = {ok:false, message: 'error'}; }
+
+  let html = '<b>Tests for homogeneity of variances</b>';
+  html += '<table class="table table-sm table-bordered mb-0 mt-2">';
+  html += '<thead class="table-dark"><tr>'
+        + '<th>Test</th><th>Statistic</th><th>df</th><th>p-value</th>'
+        + '</tr></thead><tbody>';
+
+  html += `<tr><td>Bartlett</td>
+    <td>K² = ${isNaN(bart.chi2) ? '--' : bart.chi2.toFixed(4)}</td>
+    <td>${bart.df}</td>
+    <td>${formatP(bart.p)}</td></tr>`;
+
+  html += `<tr><td>Levene (Brown–Forsythe)</td>
+    <td>F = ${isNaN(lev.F) ? '--' : lev.F.toFixed(4)}</td>
+    <td>(${lev.df1}, ${lev.df2})</td>
+    <td>${formatP(lev.p)}</td></tr>`;
+
+  html += `<tr><td>Fligner–Killeen</td>
+    <td>χ² = ${isNaN(flig.X2) ? '--' : flig.X2.toFixed(4)}</td>
+    <td>${flig.df}</td>
+    <td>${formatP(flig.p)}</td></tr>`;
+
+  html += `<tr><td>Breusch–Pagan</td>
+    <td>LM = ${isNaN(bp.LM) ? '--' : bp.LM.toFixed(4)}</td>
+    <td>${bp.df}</td>
+    <td>${formatP(bp.p)}</td></tr>`;
+
+  if(coch.ok){
+    html += `<tr><td>Cochran C</td>
+      <td>C = ${coch.C.toFixed(4)}</td>
+      <td>k = ${coch.k}</td>
+      <td>${formatP(coch.p)} <span class="small text-muted">(MC, ${coch.nSim})</span></td></tr>`;
+  } else {
+    html += `<tr><td>Cochran C</td>
+      <td colspan="3"><em>${coch.message || 'not applicable'}</em></td></tr>`;
+  }
+
+  html += '</tbody></table>';
+  html += '<div class="small text-muted mt-2">'
+        + 'Bartlett / Levene / Fligner / Breusch–Pagan as in R. '
+        + 'Cochran p-value estimated via Monte Carlo.'
+        + '</div>';
+
+  document.getElementById(targetId).innerHTML = html;
+}
+
+function renderAnova2(){
+  const colY = document.getElementById('a2_var1').value;
+  const colA = document.getElementById('a2_var2').value;
+  const colB = document.getElementById('a2_var3').value;
+  if(!colY || !colA || !colB || !state.DS) return;
+  const data = [];
+  state.DS.forEach(r => {
+    const y = parseFloat(r[colY]);
+    if(isNaN(y)) return;
+    data.push({y, a: r[colA], b: r[colB]});
+  });
+  if(!data.length) return;
+  const aLevels = [...new Set(data.map(d=>d.a))];
+  const bLevels = [...new Set(data.map(d=>d.b))];
+  const cells = {};
+  data.forEach(d => {
+    const k = d.a+'|'+d.b;
+    if(!cells[k]) cells[k] = [];
+    cells[k].push(d.y);
+  });
+  const hasRep = Object.values(cells).some(c=>c.length>1);
+  const grand = mean(data.map(d=>d.y));
+  const aMeans = {}, bMeans = {};
+  aLevels.forEach(a => { aMeans[a] = mean(data.filter(d=>d.a===a).map(d=>d.y)); });
+  bLevels.forEach(b => { bMeans[b] = mean(data.filter(d=>d.b===b).map(d=>d.y)); });
+  const cellMeans = {};
+  Object.entries(cells).forEach(([k,v]) => cellMeans[k] = mean(v));
+
+  const N = data.length;
+  let SSA=0, SSB=0, SSAB=0, SSE=0;
+  aLevels.forEach(a => { const na = data.filter(d=>d.a===a).length; SSA += na*(aMeans[a]-grand)**2; });
+  bLevels.forEach(b => { const nb = data.filter(d=>d.b===b).length; SSB += nb*(bMeans[b]-grand)**2; });
+  Object.entries(cells).forEach(([k,v]) => {
+    const [a,b] = k.split('|');
+    const nc = v.length;
+    SSAB += nc*(cellMeans[k] - aMeans[a] - bMeans[b] + grand)**2;
+    const mc = cellMeans[k];
+    v.forEach(y => { SSE += (y-mc)**2; });
+  });
+  const dfA = aLevels.length-1;
+  const dfB = bLevels.length-1;
+  const dfAB = dfA*dfB;
+  const dfE = N - aLevels.length*bLevels.length;
+  const MSA = SSA/dfA, MSB = SSB/dfB, MSAB = SSAB/dfAB, MSE = dfE>0?SSE/dfE:NaN;
+  const FA = MSA/MSE, FB = MSB/MSE, FAB = MSAB/MSE;
+  const pA = 1-jStat.centralF.cdf(FA, dfA, dfE);
+  const pB = 1-jStat.centralF.cdf(FB, dfB, dfE);
+  const pAB = 1-jStat.centralF.cdf(FAB, dfAB, dfE);
+
+  let tbl = '<table class="table table-sm table-bordered"><thead class="table-dark"><tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p</th></tr></thead><tbody>';
+  tbl += `<tr><td>${colA}</td><td>${SSA.toFixed(4)}</td><td>${dfA}</td><td>${MSA.toFixed(4)}</td><td>${FA.toFixed(4)}</td><td>${formatP(pA)}</td></tr>`;
+  tbl += `<tr><td>${colB}</td><td>${SSB.toFixed(4)}</td><td>${dfB}</td><td>${MSB.toFixed(4)}</td><td>${FB.toFixed(4)}</td><td>${formatP(pB)}</td></tr>`;
+  if(hasRep){
+    tbl += `<tr><td>${colA}×${colB}</td><td>${SSAB.toFixed(4)}</td><td>${dfAB}</td><td>${MSAB.toFixed(4)}</td><td>${FAB.toFixed(4)}</td><td>${formatP(pAB)}</td></tr>`;
+  } else {
+    tbl += `<tr><td>${colA}×${colB}</td><td colspan="4">(no replication: interaction not testable)</td></tr>`;
+  }
+  tbl += `<tr><td>Residuals</td><td>${SSE.toFixed(4)}</td><td>${dfE}</td><td>${isNaN(MSE)?'--':MSE.toFixed(4)}</td><td></td><td></td></tr>`;
+  tbl += '</tbody></table>';
+  document.getElementById('a2_results').innerHTML = tbl;
+
+  // x-axis: only the levels of factor A (the selected qualitative variable)
+  const traces = bLevels.map(b => ({
+    x: aLevels,
+    y: aLevels.map(a => {
+      const sub = data.filter(d => d.a === a && d.b === b);
+      return sub.length ? mean(sub.map(d => d.y)) : null;
+    }),
+    mode: 'lines+markers',
+    name: colB + ' = ' + b,
+    type: 'scatter'
+  }));
+
+  Plotly.newPlot('a2_inter', traces, {
+    margin: {t: 30, r: 20, b: 60, l: 60},
+    xaxis: {
+      title: colA,
+      type: 'category',              // force categorical axis
+      categoryorder: 'array',        // preserve insertion order of levels
+      categoryarray: aLevels,        // exactly the levels of column A
+      tickmode: 'array',
+      tickvals: aLevels,
+      ticktext: aLevels,
+      tickangle: 0
+    },
+    yaxis: {title: colY},
+    legend: {title: {text: colB}}
+  });
+
+  const residuals = data.map(d => d.y - cellMeans[d.a+'|'+d.b]);
+  plotQQ('a2_qq', residuals);
+  document.getElementById('a2_shapiro').textContent = 'Shapiro-Wilk residuals: ' + formatSW(shapiroWilk(residuals));
+
+  // ---- Homoscedasticity tests on residuals grouped by cell (A × B) ----
+  // Cells with n = 1 cannot contribute a variance, so they are excluded.
+  const cellGroups = {};
+  Object.entries(cells).forEach(([k, v]) => {
+    if(v.length >= 2) cellGroups[k.replace('|', ':')] = v;
+  });
+  const nEligible = Object.keys(cellGroups).length;
+
+  if(nEligible >= 2){
+    renderHomoscedasticityTests(cellGroups, 'a2_tests_var');
+  } else {
+    // Fallback: if there is no replication (each cell has 1 obs),
+    // fall back to testing across the levels of each factor separately.
+    const groupsA = {}, groupsB = {};
+    data.forEach(d => {
+      (groupsA[d.a] = groupsA[d.a] || []).push(d.y);
+      (groupsB[d.b] = groupsB[d.b] || []).push(d.y);
+    });
+    let html = '<b>Tests for homogeneity of variances</b>';
+    html += '<div class="small text-muted mb-1">'
+          + 'No replication per cell — tests performed separately on each factor.'
+          + '</div>';
+    html += '<div class="small fw-bold mt-2">Factor ' + colA + '</div>';
+    document.getElementById('a2_tests_var').innerHTML = html;
+    // Render on a temporary wrapper and then append
+    const tmpA = document.createElement('div');
+    tmpA.id = 'a2_tests_var_A';
+    tmpA.className = 'mt-1';
+    document.getElementById('a2_tests_var').appendChild(tmpA);
+    renderHomoscedasticityTests(groupsA, 'a2_tests_var_A');
+
+    const tmpB_label = document.createElement('div');
+    tmpB_label.className = 'small fw-bold mt-2';
+    tmpB_label.textContent = 'Factor ' + colB;
+    document.getElementById('a2_tests_var').appendChild(tmpB_label);
+    const tmpB = document.createElement('div');
+    tmpB.id = 'a2_tests_var_B';
+    tmpB.className = 'mt-1';
+    document.getElementById('a2_tests_var').appendChild(tmpB);
+    renderHomoscedasticityTests(groupsB, 'a2_tests_var_B');
+  }
+}
+
+function renderAnova3(){
+  const colY = document.getElementById('a3_var1').value;
+  const colA = document.getElementById('a3_var2').value;
+  const colB = document.getElementById('a3_var3').value;
+  const colC = document.getElementById('a3_var4').value;
+  if(!colY || !colA || !colB || !colC || !state.DS) return;
+  const data = [];
+  state.DS.forEach(r => {
+    const y = parseFloat(r[colY]);
+    if(isNaN(y)) return;
+    data.push({y, a:r[colA], b:r[colB], c:r[colC]});
+  });
+  if(data.length < 8) return;
+  const aLv = [...new Set(data.map(d=>d.a))];
+  const bLv = [...new Set(data.map(d=>d.b))];
+  const cLv = [...new Set(data.map(d=>d.c))];
+  const N = data.length, grand = mean(data.map(d=>d.y));
+  function groupMean(keyFn){
+    const g = {};
+    data.forEach(d => {
+      const k = keyFn(d);
+      if(!g[k]) g[k]=[];
+      g[k].push(d.y);
+    });
+    const out = {};
+    Object.entries(g).forEach(([k,v]) => out[k]=mean(v));
+    return out;
+  }
+  const mA = groupMean(d=>d.a), mB = groupMean(d=>d.b), mC = groupMean(d=>d.c);
+  const mAB = groupMean(d=>d.a+'|'+d.b), mAC = groupMean(d=>d.a+'|'+d.c), mBC = groupMean(d=>d.b+'|'+d.c);
+  const mABC = groupMean(d=>d.a+'|'+d.b+'|'+d.c);
+
+  const nA = {}, nB = {}, nC = {}, nAB = {}, nAC = {}, nBC = {}, nABC = {};
+  data.forEach(d => {
+    nA[d.a]=(nA[d.a]||0)+1; nB[d.b]=(nB[d.b]||0)+1; nC[d.c]=(nC[d.c]||0)+1;
+    nAB[d.a+'|'+d.b]=(nAB[d.a+'|'+d.b]||0)+1;
+    nAC[d.a+'|'+d.c]=(nAC[d.a+'|'+d.c]||0)+1;
+    nBC[d.b+'|'+d.c]=(nBC[d.b+'|'+d.c]||0)+1;
+    nABC[d.a+'|'+d.b+'|'+d.c]=(nABC[d.a+'|'+d.b+'|'+d.c]||0)+1;
+  });
+  let SSA=0,SSB=0,SSC=0,SSAB=0,SSAC=0,SSBC=0,SSABC=0,SSE=0;
+  Object.entries(mA).forEach(([k,v]) => SSA += nA[k]*(v-grand)**2);
+  Object.entries(mB).forEach(([k,v]) => SSB += nB[k]*(v-grand)**2);
+  Object.entries(mC).forEach(([k,v]) => SSC += nC[k]*(v-grand)**2);
+  Object.entries(mAB).forEach(([k,v]) => {
+    const [a,b]=k.split('|');
+    SSAB += nAB[k]*(v - mA[a] - mB[b] + grand)**2;
+  });
+  Object.entries(mAC).forEach(([k,v]) => {
+    const [a,c]=k.split('|');
+    SSAC += nAC[k]*(v - mA[a] - mC[c] + grand)**2;
+  });
+  Object.entries(mBC).forEach(([k,v]) => {
+    const [b,c]=k.split('|');
+    SSBC += nBC[k]*(v - mB[b] - mC[c] + grand)**2;
+  });
+  Object.entries(mABC).forEach(([k,v]) => {
+    const [a,b,c]=k.split('|');
+    SSABC += nABC[k]*(v - mAB[a+'|'+b] - mAC[a+'|'+c] - mBC[b+'|'+c] + mA[a]+mB[b]+mC[c] - grand)**2;
+  });
+  data.forEach(d => {
+    const k = d.a+'|'+d.b+'|'+d.c;
+    SSE += (d.y - mABC[k])**2;
+  });
+  const dfA = aLv.length-1, dfB = bLv.length-1, dfC = cLv.length-1;
+  const dfAB = dfA*dfB, dfAC = dfA*dfC, dfBC = dfB*dfC, dfABC = dfA*dfB*dfC;
+  const dfE = N - aLv.length*bLv.length*cLv.length;
+  const MSE = dfE>0 ? SSE/dfE : NaN;
+  function Ftests(SS, df){ if(df<=0||isNaN(MSE)) return {F:NaN, p:NaN}; const F=(SS/df)/MSE; return {F, p:1-jStat.centralF.cdf(F, df, dfE)}; }
+  const tests = {
+    A: Ftests(SSA, dfA), B: Ftests(SSB, dfB), C: Ftests(SSC, dfC),
+    AB: Ftests(SSAB, dfAB), AC: Ftests(SSAC, dfAC), BC: Ftests(SSBC, dfBC),
+    ABC: Ftests(SSABC, dfABC)
+  };
+  let html = `<table class="table table-sm table-bordered"><thead class="table-dark"><tr><th>Source</th><th>SS</th><th>df</th><th>F</th><th>p</th></tr></thead><tbody>`;
+  [['A',colA,SSA,dfA],['B',colB,SSB,dfB],['C',colC,SSC,dfC],
+   ['AB',colA+'×'+colB,SSAB,dfAB],['AC',colA+'×'+colC,SSAC,dfAC],['BC',colB+'×'+colC,SSBC,dfBC],
+   ['ABC',colA+'×'+colB+'×'+colC,SSABC,dfABC]].forEach(([k,label,SS,df]) => {
+    const t = tests[k];
+    html += `<tr><td>${label}</td><td>${SS.toFixed(4)}</td><td>${df}</td><td>${isNaN(t.F)?'--':t.F.toFixed(4)}</td><td>${isNaN(t.p)?'--':formatP(t.p)}</td></tr>`;
+  });
+  html += `<tr><td>Residuals</td><td>${SSE.toFixed(4)}</td><td>${dfE}</td><td></td><td></td></tr>`;
+  html += '</tbody></table>';
+  document.getElementById('a3_results').innerHTML = html;
+
+  const traces = [];
+  cLv.forEach(c => {
+    bLv.forEach(b => {
+      traces.push({
+        x: aLv,
+        y: aLv.map(a => {
+          const sub = data.filter(d => d.a===a && d.b===b && d.c===c);
+          return sub.length ? mean(sub.map(d=>d.y)) : null;
+        }),
+        mode:'lines+markers',
+        name: `C=${c}, B=${b}`,
+        type:'scatter'
+      });
+    });
+  });
+  Plotly.newPlot('a3_inter', traces, {margin:{t:30,r:20,b:50,l:60}, xaxis:{title:colA}, yaxis:{title:colY}});
+}
+
+function renderOutliers(){
+  const col = document.getElementById('out_var').value;
+  if(!col || !state.DS) return;
+  const v = getNumeric(col);
+  if(v.length < 3){
+    ['dixon_max','dixon_min','grubbs_max','grubbs_min'].forEach(k => document.getElementById('out_'+k).textContent = 'Insufficient data');
+    return;
+  }
+  const dixonMax = dixonTest(v, 'max');
+  const dixonMin = dixonTest(v, 'min');
+  const grubbsMax = grubbsTest(v, 'max');
+  const grubbsMin = grubbsTest(v, 'min');
+  document.getElementById('out_dixon_max').textContent = `Statistic: ${dixonMax.stat.toFixed(4)} — p-value: ${formatP(dixonMax.p)}`;
+  document.getElementById('out_dixon_min').textContent = `Statistic: ${dixonMin.stat.toFixed(4)} — p-value: ${formatP(dixonMin.p)}`;
+  document.getElementById('out_grubbs_max').textContent = `G = ${grubbsMax.G.toFixed(4)} — p-value: ${formatP(grubbsMax.p)}`;
+  document.getElementById('out_grubbs_min').textContent = `G = ${grubbsMin.G.toFixed(4)} — p-value: ${formatP(grubbsMin.p)}`;
+}
+
+function dixonTest(v, side){
+  const sorted = v.slice().sort((a,b)=>a-b);
+  const n = sorted.length;
+  if(n < 3) return {stat: NaN, p: NaN};
+
+  const range = sorted[n-1] - sorted[0];
+  if(range === 0) return {stat: NaN, p: NaN};
+
+  let r;
+  if(side === 'max'){
+    let denomIdx;
+    if(n <= 7)       denomIdx = 0;
+    else if(n <= 10) denomIdx = 1;
+    else if(n <= 13) denomIdx = 2;
+    else             denomIdx = 3;
+    const num   = sorted[n-1] - sorted[n-2];
+    const denom = sorted[n-1] - sorted[denomIdx];
+    r = denom === 0 ? 0 : num / denom;
+  } else {
+    let denomIdx;
+    if(n <= 7)       denomIdx = n-1;
+    else if(n <= 10) denomIdx = n-2;
+    else if(n <= 13) denomIdx = n-3;
+    else             denomIdx = n-4;
+    const num   = sorted[1] - sorted[0];
+    const denom = sorted[denomIdx] - sorted[0];
+    r = denom === 0 ? 0 : num / denom;
+  }
+
+  const p = Math.max(0, Math.min(1, Math.pow(1 - r, n - 2)));
+  return {stat: r, p: p};
+}
+
+function grubbsTest(v, side){
+  const n = v.length;
+  const m = mean(v), s = sd(v);
+  const G = side==='max' ? (Math.max(...v)-m)/s : (m-Math.min(...v))/s;
+  const t = Math.sqrt(n*(n-2)*G*G/((n-1)*(n-1)-n*G*G));
+  const p = n*(1 - jStat.studentt.cdf(t, n-2));
+  return {G, p: Math.min(1, p)};
+}
+
+// =========================================================================
+// SHAPIRO-WILK — exact R-compatible implementation (AS R94 / Royston 1995)
+// =========================================================================
+function shapiroWilk(x) {
+  const n = x.length;
+  if (n < 3 || n > 5000) return { W: NaN, p: NaN };
+
+  // Sort data (R does this internally)
+  const sorted = x.slice().sort((a, b) => a - b);
+
+  // Range check (ifault 6)
+  const range = sorted[n - 1] - sorted[0];
+  if (range < 1e-19) return { W: NaN, p: NaN };
+
+  // Polynomial coefficients (AS R94)
+  const g  = [-2.273, 0.459];
+  const c1 = [0, 0.221157, -0.147981, -2.07119, 4.434685, -2.706056];
+  const c2 = [0, 0.042981, -0.293762, -1.752461, 5.682633, -3.582633];
+  const c3 = [0.544, -0.39978, 0.025054, -6.714e-4];
+  const c4 = [1.3822, -0.77857, 0.062767, -0.0020322];
+  const c5 = [-1.5861, -0.31082, -0.083751, 0.0038915];
+  const c6 = [-0.4803, -0.082676, 0.0030302];
+
+  function poly(cc, nord, x) {
+    let ret = cc[0];
+    if (nord > 1) {
+      let p = x * cc[nord - 1];
+      for (let j = nord - 2; j > 0; j--) p = (p + cc[j]) * x;
+      ret += p;
+    }
+    return ret;
+  }
+
+  const nn2 = Math.floor(n / 2);
+  const a = new Array(nn2 + 1); // 1-based
+
+  if (n === 3) {
+    a[1] = 0.70710678; // sqrt(1/2)
+  } else {
+    const an   = n;
+    const an25 = an + 0.25;
+    let summ2 = 0;
+    for (let i = 1; i <= nn2; i++) {
+      a[i] = jStat.normal.inv((i - 0.375) / an25, 0, 1);
+      summ2 += a[i] * a[i];
+    }
+    summ2 *= 2;
+    const ssumm2 = Math.sqrt(summ2);
+    const rsn   = 1 / Math.sqrt(an);
+    const a1    = poly(c1, 6, rsn) - a[1] / ssumm2;
+
+    let i1, a2, fac;
+    if (n > 5) {
+      i1 = 3;
+      a2 = -a[2] / ssumm2 + poly(c2, 6, rsn);
+      fac = Math.sqrt((summ2 - 2 * a[1] * a[1] - 2 * a[2] * a[2]) /
+                      (1 - 2 * a1 * a1 - 2 * a2 * a2));
+      a[2] = a2;
+    } else {
+      i1 = 2;
+      fac = Math.sqrt((summ2 - 2 * a[1] * a[1]) / (1 - 2 * a1 * a1));
+    }
+    a[1] = a1;
+    for (let i = i1; i <= nn2; i++) a[i] /= -fac;
+  }
+
+  // Compute W (stable formula based on sum of products)
+  let xx = sorted[0] / range;
+  let sx = xx;
+  let sa = -a[1];
+  for (let i = 1, j = n - 1; i < n; j--) {
+    const xi = sorted[i] / range;
+    sx += xi;
+    i++;
+    if (i !== j) sa += Math.sign(i - j) * a[Math.min(i, j)];
+    xx = xi;
+  }
+
+  sa /= n;
+  sx /= n;
+  let ssa = 0, ssx = 0, sax = 0;
+  for (let i = 0, j = n - 1; i < n; i++, j--) {
+    let asa;
+    if (i !== j) {
+      asa = Math.sign(i - j) * a[1 + Math.min(i, j)] - sa;
+    } else {
+      asa = -sa;
+    }
+    const xsx = sorted[i] / range - sx;
+    ssa += asa * asa;
+    ssx += xsx * xsx;
+    sax += asa * xsx;
+  }
+  const ssassx = Math.sqrt(ssa * ssx);
+  const w1 = (ssassx - sax) * (ssassx + sax) / (ssa * ssx);
+  const W = 1 - w1;
+
+  // P-value (exact for n=3, AS R94 approximations otherwise)
+  if (n === 3) {
+    const pi6  = 1.90985931710274; // 6/pi
+    const stqr = 1.04719755119660; // asin(sqrt(3/4))
+    let p = pi6 * (Math.asin(Math.sqrt(W)) - stqr);
+    if (p < 0) p = 0;
+    return { W, p };
+  }
+
+  const y = Math.log(w1);
+  const xxLog = Math.log(n);
+  let m, s;
+  if (n <= 11) {
+    const gamma = poly(g, 2, n);
+    if (y >= gamma) return { W, p: 1e-99 };
+    const y2 = -Math.log(gamma - y);
+    m = poly(c3, 4, n);
+    s = Math.exp(poly(c4, 4, n));
+    const p = 1 - jStat.normal.cdf(y2, m, s);
+    return { W, p };
+  } else {
+    m = poly(c5, 4, xxLog);
+    s = Math.exp(poly(c6, 3, xxLog));
+    const p = 1 - jStat.normal.cdf(y, m, s);
+    return { W, p };
+  }
+}
+
+function formatSW(sw){
+  if(isNaN(sw.W)) return 'Insufficient data for Shapiro-Wilk';
+  return `W = ${sw.W.toFixed(4)}, p-value = ${formatP(sw.p)}`;
+}
+
+// =========================================================================
+// POWER CALCULATOR — accurate version (v = u² substitution)
+// =========================================================================
+document.getElementById('p_test').addEventListener('change', renderPowerParams);
+
+function renderPowerParams(){
+  const t = document.getElementById('p_test').value;
+  const div = document.getElementById('p_params');
+  if(t === 't1'){
+    div.innerHTML = `
+      <label class="small-label">Mean difference (d)</label>
+      <input type="number" id="p_t1_d" class="form-control mb-2" value="0.5" step="0.1">
+      <label class="small-label">Std. dev. (σ)</label>
+      <input type="number" id="p_t1_sd" class="form-control mb-2" value="1" step="0.1">`;
+  } else if(t === 't2'){
+    div.innerHTML = `
+      <label class="small-label">Mean difference (d)</label>
+      <input type="number" id="p_t2_d" class="form-control mb-2" value="0.5" step="0.1">
+      <label class="small-label">Std. dev. (σ)</label>
+      <input type="number" id="p_t2_sd" class="form-control mb-2" value="1" step="0.1">`;
+  } else if(t === 'f'){
+    div.innerHTML = `
+      <label class="small-label">σ₁</label>
+      <input type="number" id="p_f_sd1" class="form-control mb-2" value="1.15" step="0.05">
+      <label class="small-label">σ₂</label>
+      <input type="number" id="p_f_sd2" class="form-control mb-2" value="1" step="0.05">`;
+  } else if(t === 'aov'){
+    div.innerHTML = `
+      <label class="small-label">Number of groups (k)</label>
+      <input type="number" id="p_aov_k" class="form-control mb-2" value="4" step="1" min="2">
+      <label class="small-label">Σαⱼ² (effect)</label>
+      <input type="number" id="p_aov_eff" class="form-control mb-2" value="0.25" step="0.05">
+      <label class="small-label">σ</label>
+      <input type="number" id="p_aov_sd" class="form-control mb-2" value="1" step="0.1">`;
+  }
+  div.querySelectorAll('input').forEach(inp => inp.addEventListener('input', renderPower));
+  renderPower();
+}
+renderPowerParams();
+
+function renderPower(){
+  const pTestEl = document.getElementById('p_test');
+  if(!pTestEl) return;
+  const t = pTestEl.value;
+
+  const NEED = {
+    t1:  ['p_t1_d','p_t1_sd'],
+    t2:  ['p_t2_d','p_t2_sd'],
+    f:   ['p_f_sd1','p_f_sd2'],
+    aov: ['p_aov_k','p_aov_eff','p_aov_sd']
+  };
+  const needed = NEED[t] || [];
+  if(needed.some(id => !document.getElementById(id))){
+    renderPowerParams();
+    return;
+  }
+
+  const alfaEl = document.getElementById('p_alfa');
+  if(!alfaEl) return;
+  const alfa = parseFloat(alfaEl.value);
+  const ns = [], powers = [];
+  const maxN = 200;
+
+  for(let n = 2; n <= maxN; n++){
+    let power = 0;
+    if(t === 't1'){
+      const d   = parseFloat(document.getElementById('p_t1_d').value);
+      const sdv = parseFloat(document.getElementById('p_t1_sd').value);
+      power = powerT1(n, d/sdv, alfa);
+    } else if(t === 't2'){
+      const d   = parseFloat(document.getElementById('p_t2_d').value);
+      const sdv = parseFloat(document.getElementById('p_t2_sd').value);
+      power = powerT2(n, d/sdv, alfa);
+    } else if(t === 'f'){
+      const sd1 = parseFloat(document.getElementById('p_f_sd1').value);
+      const sd2 = parseFloat(document.getElementById('p_f_sd2').value);
+      power = powerF(n, sd1, sd2, alfa);
+    } else if(t === 'aov'){
+      const k   = parseFloat(document.getElementById('p_aov_k').value);
+      const eff = parseFloat(document.getElementById('p_aov_eff').value);
+      const sdv = parseFloat(document.getElementById('p_aov_sd').value);
+      power = powerANOVA(n, k, eff, sdv, alfa);
+    }
+    if(!isFinite(power) || isNaN(power)) power = 0;
+    ns.push(n);
+    powers.push(Math.min(1, Math.max(0, power)));
+    if(power >= 0.9999) break;
+  }
+
+  Plotly.newPlot('p_plot',
+    [{x:ns, y:powers, mode:'lines+markers',
+      line:{color:'chartreuse4'}, marker:{color:'chartreuse4', size:6}}],
+    {margin:{t:40,r:20,b:60,l:60},
+     xaxis:{title:'sample size'},
+     yaxis:{title:'power', range:[0,1]},
+     title:{text:'Power as a function of n', x:0.5}});
+
+  let tbl = '<div class="small fw-bold mb-1">Reference values (first 10 n):</div>';
+  tbl += '<table class="table table-sm table-bordered mb-0"><thead class="table-dark"><tr><th>n</th><th>Power</th></tr></thead><tbody>';
+  for(let i = 0; i < Math.min(10, ns.length); i++){
+    tbl += `<tr><td>${ns[i]}</td><td>${(powers[i]*100).toFixed(2)}%</td></tr>`;
+  }
+  tbl += '</tbody></table>';
+  document.getElementById('p_table').innerHTML = tbl;
+}
+
+// -------------------------------------------------------------------------
+// Non-central t CDF via numerical integration in u = sqrt(v) space.
+// -------------------------------------------------------------------------
+function ncTCDF(t, df, ncp){
+  if(df <= 0) return NaN;
+  const sqrtDf = Math.sqrt(df);
+  const uMin = Math.max(0, sqrtDf - 7);
+  const uMax = sqrtDf + 7;
+  const N = 500;
+  const h = (uMax - uMin) / N;
+  let sum = 0;
+  for(let i = 0; i <= N; i++){
+    const u = uMin + i*h;
+    const w = (i === 0 || i === N) ? 0.5 : 1;
+    const cdf = jStat.normal.cdf(t * u / sqrtDf - ncp, 0, 1);
+    let pdf;
+    if(u < 1e-5 && df === 1){
+      pdf = Math.sqrt(2/Math.PI);
+    } else {
+      pdf = 2 * u * jStat.chisquare.pdf(u*u, df);
+      if(!isFinite(pdf) || pdf < 0) pdf = 0;
+    }
+    sum += w * cdf * pdf;
+  }
+  return Math.max(0, Math.min(1, sum * h));
+}
+
+function powerT1(n, delta, alfa){
+  const df = n - 1;
+  if(df < 1) return 0;
+  const tcrit = jStat.studentt.inv(1 - alfa/2, df);
+  const ncp = delta * Math.sqrt(n);
+  return 1 - ncTCDF(tcrit, df, ncp) + ncTCDF(-tcrit, df, ncp);
+}
+
+function powerT2(n, delta, alfa){
+  const df = 2*n - 2;
+  if(df < 1) return 0;
+  const tcrit = jStat.studentt.inv(1 - alfa/2, df);
+  const ncp = delta * Math.sqrt(n/2);
+  return 1 - ncTCDF(tcrit, df, ncp) + ncTCDF(-tcrit, df, ncp);
+}
+
+function powerF(n, sd1, sd2, alfa){
+  const df1 = n - 1, df2 = n - 1;
+  if(df1 < 1 || df2 < 1) return 0;
+  const lambda2 = (sd1/sd2)**2;
+  if(!isFinite(lambda2) || lambda2 <= 0) return 0;
+  const fUpper = jStat.centralF.inv(1 - alfa/2, df1, df2);
+  const fLower = jStat.centralF.inv(alfa/2, df1, df2);
+  return (1 - jStat.centralF.cdf(fUpper/lambda2, df1, df2))
+       + jStat.centralF.cdf(fLower/lambda2, df1, df2);
+}
+
+function powerANOVA(n, k, eff, sdv, alfa){
+  const f_effect = Math.sqrt(eff/k) / sdv;
+  const lambda = n * k * f_effect * f_effect;
+  const df1 = k - 1;
+  const df2 = k * (n - 1);
+  if(df1 < 1 || df2 < 1) return 0;
+  const fcrit = jStat.centralF.inv(1 - alfa, df1, df2);
+  const df1p = (df1 + lambda)**2 / (df1 + 2*lambda);
+  const scale = (df1 + lambda) / df1;
+  return 1 - jStat.centralF.cdf(fcrit / scale, df1p, df2);
+}
+
+// =========================================================================
+// INIT
+// =========================================================================
+window.addEventListener('load', () => {
+  document.getElementById('lista_esempi').value = '';
+  document.getElementById('lista_esempi_folder').value = '';
+  document.getElementById('dati_esempio').innerHTML = '';
+  document.getElementById('status-msg').textContent = 'No data loaded';
+
+  state.DS = null;
+  state.DS_original = null;
+  state.DS_righe = null;
+  state.righe_tolte = [];
+  state.columns = [];
+  state.numericCols = [];
+  state.qualCols = [];
+  state.forceQual = [];
+  state.var_ql = [];
+  state.var_gr = [];
+  state.var_nr = '';
+  state.exampleFiles = {};
+
+  // allinea visibilità dei controlli con il valore di default (T-test)
+document.getElementById('t2_sd_known_wrap').style.display = 'none';
+document.getElementById('t2_var_ug_wrap').style.display   = 'block';
+
+  refreshUI();
+
+  updateFileLabel('file_xlsx');
+  updateFileLabel('file_csv');
+});
+</script>
+</body>
+</html>

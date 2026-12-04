@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PCA Master Lab v12 - Wide-Matrix & Locale-Number Ready</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { brand: {
+                50:'#f0f7ff',100:'#e0effe',500:'#0284c7',600:'#0369a1',
+                700:'#075985',800:'#0c4a6e',900:'#0a3651'
+            } } } }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width:6px; height:6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background:#f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:4px; }
+        .tab-btn.active { border-bottom-color:#0284c7; color:#0284c7; font-weight:600; }
+        aside.collapsed { width:4rem !important; }
+        aside.collapsed .sidebar-content { display:none !important; }
+    </style>
+</head>
+<body class="h-full flex flex-col font-sans text-slate-800 antialiased overflow-hidden">
+
+<header class="bg-slate-900 text-white border-b border-slate-800 flex-none h-14 flex items-center justify-between px-4 z-20">
+    <div class="flex items-center space-x-3">
+        <div class="bg-brand-500 text-white p-1.5 rounded-lg flex items-center justify-center">
+            <i class="fa-solid fa-chart-line text-lg"></i>
+        </div>
+        <h1 class="text-lg font-bold tracking-tight">PCA Master Lab <span class="text-xs text-brand-500 font-normal ml-2">v12 (Wide-Matrix + Locale Numbers)</span></h1>
+    </div>
+    <div class="flex items-center space-x-3">
+        <button id="btnAuthorModal" class="text-slate-300 hover:text-white px-3 py-1.5 rounded-md text-sm font-medium hover:bg-slate-800 transition flex items-center space-x-2">
+            <i class="fa-solid fa-users"></i><span>Authors</span>
+        </button>
+        <button id="btnResetAll" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-md text-sm font-medium transition flex items-center space-x-1">
+            <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+        </button>
+    </div>
+</header>
+
+<div class="flex flex-1 overflow-hidden">
+    <aside id="sidebar" class="w-80 bg-white border-r border-slate-200 flex flex-col h-full overflow-y-auto custom-scrollbar flex-none z-10 shadow-sm transition-all duration-300">
+        <div class="p-2 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+            <button id="btnToggleSidebar" class="w-full flex items-center justify-between px-2 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-md transition">
+                <span class="sidebar-content uppercase tracking-wider">Controls Menu</span>
+                <i id="sidebarToggleIcon" class="fa-solid fa-chevron-left text-sm"></i>
+            </button>
+        </div>
+        <div class="sidebar-content p-4 space-y-6">
+            <div class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                    <span>1. Data Source</span><i class="fa-solid fa-database"></i>
+                </h2>
+                <div class="space-y-2">
+                    <label class="block text-xs font-medium text-slate-700">Load Sample Dataset</label>
+                    <select id="sampleDataSelect" class="w-full text-xs rounded-md border-slate-300 border bg-slate-50 p-2">
+                        <option value="">-- Select Sample --</option>
+                        <option value="iris">Iris Flowers Dataset (150 obs x 4 var)</option>
+                        <option value="wine">Wine Quality Dataset (120 obs x 7 var)</option>
+                        <option value="synthetic">Synthetic Chemical Dataset (50 obs x 5 var)</option>
+                        <option value="wide">Wide Synthetic Dataset (8 obs x 20 var)</option>
+                    </select>
+                </div>
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-slate-200"></div>
+                    <span class="flex-shrink mx-2 text-xs text-slate-400">or</span>
+                    <div class="flex-grow border-t border-slate-200"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Upload File (CSV, TXT, XLSX)</label>
+                    <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer border rounded-md border-slate-300">
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-md border border-slate-200 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <label class="text-slate-600">Header</label>
+                        <input type="checkbox" id="csvHeader" checked class="rounded border-slate-300 text-brand-600">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label class="text-slate-600">Delimiter</label>
+                        <select id="csvDelimiter" class="text-xs rounded border-slate-300 py-0.5 px-1 bg-white">
+                            <option value="auto">Auto</option>
+                            <option value=",">Comma</option>
+                            <option value=";">Semicolon</option>
+                            <option value="\t">Tab</option>
+                        </select>
+                    </div>
+                </div>
+                <button id="btnPasteClipboard" class="w-full py-1.5 px-3 border border-slate-300 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-50 transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-clipboard text-slate-500"></i><span>Paste from Clipboard</span>
+                </button>
+            </div>
+            <hr class="border-slate-200">
+            <div class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                    <span>2. Variable Selection</span><i class="fa-solid fa-sliders"></i>
+                </h2>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Sample IDs</label>
+                    <select id="selectRowNames" class="w-full text-xs rounded-md border-slate-300 border bg-white p-1.5">
+                        <option value="">-- None --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Quantitative Variables</label>
+                    <div id="quantVarList" class="max-h-36 overflow-y-auto border border-slate-200 rounded-md p-2 space-y-1 bg-slate-50 text-xs custom-scrollbar">
+                        <span class="text-slate-400 italic">Load data</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Qualitative / Grouping <span class="text-slate-400 font-normal">(multiple)</span></label>
+                    <div id="qualVarList" class="max-h-28 overflow-y-auto border border-slate-200 rounded-md p-2 space-y-1 bg-slate-50 text-xs custom-scrollbar">
+                        <span class="text-slate-400 italic">Load data</span>
+                    </div>
+                </div>
+            </div>
+            <hr class="border-slate-200">
+            <div class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                    <span>3. Preprocessing & Model</span><i class="fa-solid fa-gears"></i>
+                </h2>
+                <div class="space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <label class="text-slate-700 font-medium">Centering</label>
+                        <input type="checkbox" id="chkCenter" checked class="rounded border-slate-300 text-brand-600">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label class="text-slate-700 font-medium">Scaling (Autoscaling)</label>
+                        <input type="checkbox" id="chkScale" checked class="rounded border-slate-300 text-brand-600">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                    <label class="text-slate-700 font-medium">Max Components</label>
+                    <input type="number" id="numComponents" min="1" max="20" value="5" class="w-16 rounded border-slate-300 border text-xs p-1 text-center">
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                    <label class="text-slate-700 font-medium">Varimax Rotation</label>
+                    <input type="checkbox" id="chkVarimax" class="rounded border-slate-300 text-brand-600">
+                </div>
+                <div class="pt-2 border-t border-slate-200 space-y-2 text-xs">
+                    <label class="block text-slate-700 font-semibold flex items-center justify-between">
+                        <span>Test Set Projection</span><i class="fa-solid fa-diagram-next text-brand-600"></i>
+                    </label>
+                    <select id="testSplitMode" class="w-full text-xs rounded-md border-slate-300 border bg-white p-1.5">
+                        <option value="none">No Test Set</option>
+                        <option value="random">Random Split %</option>
+                        <option value="group">Filter by Category</option>
+                        <option value="file">Upload Test Set File</option>
+                    </select>
+                    <div id="testRandomContainer" class="hidden space-y-1 bg-slate-50 p-2 rounded border border-slate-200">
+                        <div class="flex justify-between text-[11px] text-slate-600">
+                            <span>Train: <strong id="lblTrainPct">80%</strong></span>
+                            <span>Test: <strong id="lblTestPct">20%</strong></span>
+                        </div>
+                        <input type="range" id="rngTestSplit" min="50" max="95" value="80" class="w-full">
+                    </div>
+                    <div id="testGroupContainer" class="hidden space-y-2 bg-slate-50 p-2 rounded border border-slate-200">
+                        <div>
+                            <label class="text-[11px] text-slate-600 font-medium">Grouping variable:</label>
+                            <select id="testGroupVar" class="w-full text-xs rounded border-slate-300 p-1 bg-white"></select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] text-slate-600 font-medium">Category as Test:</label>
+                            <select id="selectTestGroupValue" class="w-full text-xs rounded border-slate-300 p-1 bg-white"></select>
+                        </div>
+                    </div>
+                    <div id="testFileContainer" class="hidden space-y-1 bg-slate-50 p-2 rounded border border-slate-200">
+                        <label class="text-[11px] text-slate-600 font-medium">Test Set File:</label>
+                        <input type="file" id="testFileInput" accept=".csv,.txt,.xlsx,.xls" class="block w-full text-[11px] text-slate-500 file:mr-1 file:py-1 file:px-2 file:rounded file:border-0 file:bg-brand-50 file:text-brand-700 cursor-pointer border rounded border-slate-300">
+                    </div>
+                </div>
+                <button id="btnComputePCA" class="w-full py-2 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-md text-xs shadow transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-calculator"></i><span>Compute Model & Project</span>
+                </button>
+            </div>
+            <hr class="border-slate-200">
+            <div class="space-y-2">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                    <span>4. Export</span><i class="fa-solid fa-download"></i>
+                </h2>
+                <button id="btnExportExcel" class="w-full py-1.5 px-3 border border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-md text-xs font-medium transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-file-excel"></i><span>Export Excel</span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-full overflow-hidden bg-slate-100">
+        <div class="bg-white border-b border-slate-200 px-4 flex space-x-6 overflow-x-auto custom-scrollbar flex-none">
+            <button class="tab-btn active py-3 px-1 border-b-2 border-transparent text-xs font-medium text-slate-500 hover:text-slate-700 transition flex items-center space-x-2" data-tab="tab-data"><i class="fa-solid fa-table"></i><span>Data Table</span></button>
+            <button class="tab-btn py-3 px-1 border-b-2 border-transparent text-xs font-medium text-slate-500 hover:text-slate-700 transition flex items-center space-x-2" data-tab="tab-scree"><i class="fa-solid fa-chart-bar"></i><span>Scree Plot</span></button>
+            <button class="tab-btn py-3 px-1 border-b-2 border-transparent text-xs font-medium text-slate-500 hover:text-slate-700 transition flex items-center space-x-2" data-tab="tab-scores"><i class="fa-solid fa-circle-dot"></i><span>Score Plot</span></button>
+            <button class="tab-btn py-3 px-1 border-b-2 border-transparent text-xs font-medium text-slate-500 hover:text-slate-700 transition flex items-center space-x-2" data-tab="tab-loadings"><i class="fa-solid fa-arrows-to-dot"></i><span>Loadings</span></button>
+            <button class="tab-btn py-3 px-1 border-b-2 border-transparent text-xs font-medium text-slate-500 hover:text-slate-700 transition flex items-center space-x-2" data-tab="tab-biplot"><i class="fa-solid fa-diagram-project"></i><span>Biplot & Corr. Circle</span></button>
+            <button class="tab-btn py-3 px-1 border-b-2 border-transparent text-xs font-medium text-slate-500 hover:text-slate-700 transition flex items-center space-x-2" data-tab="tab-diagnostics"><i class="fa-solid fa-triangle-exclamation"></i><span>Diagnostics T²/Q</span></button>
+            <button class="tab-btn py-3 px-1 border-b-2 border-transparent text-xs font-medium text-slate-500 hover:text-slate-700 transition flex items-center space-x-2" data-tab="tab-impute"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Missing Data</span></button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
+
+            <!-- DATA TAB -->
+            <div id="tab-data" class="tab-content space-y-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-sm">Original Data Matrix</h3>
+                            <p class="text-xs text-slate-500" id="dataSummaryText">No dataset loaded.</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <input type="text" id="tableSearch" placeholder="Search..." class="text-xs border rounded-md px-2 py-1 border-slate-300">
+                            <span class="text-xs text-slate-400" id="tableRowCount">0 rows</span>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto max-h-[500px] custom-scrollbar border border-slate-100 rounded-lg">
+                        <table class="w-full text-xs text-left text-slate-600">
+                            <thead class="bg-slate-50 text-slate-700 sticky top-0 border-b border-slate-200 uppercase font-semibold">
+                                <tr id="tableHeaderRow"></tr>
+                            </thead>
+                            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREE TAB -->
+            <div id="tab-scree" class="tab-content hidden space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-sm mb-2">Explained Variance (Scree Plot)</h3>
+                        <div id="screePlotDiv" class="w-full h-80"></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-sm mb-3">Variance Table</h3>
+                        <div class="overflow-x-auto max-h-64 custom-scrollbar">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 border-b">
+                                    <tr><th class="p-2">PC</th><th class="p-2">Eig.</th><th class="p-2">% Var</th><th class="p-2">% Cum</th></tr>
+                                </thead>
+                                <tbody id="varianceTableBody" class="divide-y"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCORES TAB -->
+            <div id="tab-scores" class="tab-content hidden space-y-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div class="flex items-center space-x-3 text-xs">
+                            <label class="font-semibold">X:</label><select id="scoreDimX" class="border rounded px-2 py-1 border-slate-300"></select>
+                            <label class="font-semibold">Y:</label><select id="scoreDimY" class="border rounded px-2 py-1 border-slate-300"></select>
+                            <div id="scoreDimZContainer" class="hidden flex items-center space-x-2">
+                                <label class="font-semibold">Z:</label><select id="scoreDimZ" class="border rounded px-2 py-1 border-slate-300"></select>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <label class="font-semibold">Color by:</label>
+                                <select id="scoreGroupVar" class="border rounded px-2 py-1 border-slate-300">
+                                    <option value="">None</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-4 text-xs">
+                            <label class="flex items-center space-x-1"><input type="checkbox" id="chkScoreLabels" class="rounded border-slate-300"><span>Labels</span></label>
+                            <label class="flex items-center space-x-1"><input type="checkbox" id="chkHotellingT2" class="rounded border-slate-300"><span>T² Ellipse</span></label>
+                            <label class="flex items-center space-x-1"><input type="checkbox" id="chkConvexHull" class="rounded border-slate-300"><span>Convex Hull</span></label>
+                            <label class="flex items-center space-x-1"><input type="checkbox" id="chk3DScore" class="rounded border-slate-300"><span class="font-semibold text-brand-600">3D</span></label>
+                        </div>
+                    </div>
+                    <div id="scorePlotDiv" class="w-full h-[500px]"></div>
+                </div>
+            </div>
+
+            <!-- LOADINGS TAB -->
+            <div id="tab-loadings" class="tab-content hidden space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-bold text-slate-800 text-sm">2D Scatter Loadings</h3>
+                            <div class="text-xs space-x-2 flex items-center">
+                                <span>X:</span><select id="loadingDimX" class="border rounded px-1 py-0.5 border-slate-300"></select>
+                                <span>Y:</span><select id="loadingDimY" class="border rounded px-1 py-0.5 border-slate-300"></select>
+                            </div>
+                        </div>
+                        <div id="loadingScatterDiv" class="w-full h-96"></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-bold text-slate-800 text-sm">Barplot Loadings</h3>
+                            <div class="text-xs space-x-2 flex items-center">
+                                <span>PC:</span><select id="loadingBarComp" class="border rounded px-1 py-0.5 border-slate-300"></select>
+                            </div>
+                        </div>
+                        <div id="loadingBarDiv" class="w-full h-96"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BIPLOT TAB -->
+            <div id="tab-biplot" class="tab-content hidden space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-sm mb-2">Biplot</h3>
+                        <div id="biplotDiv" class="w-full h-[450px]"></div>
+                    </div>
+<div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+    <div class="flex flex-wrap justify-between items-center gap-2">
+        <h3 class="font-bold text-slate-800 text-sm">Correlation Circle</h3>
+        <div class="text-xs flex flex-wrap items-center gap-2">
+            <span>X:</span><select id="corrDimX" class="border rounded px-1 py-0.5 border-slate-300"></select>
+            <span>Y:</span><select id="corrDimY" class="border rounded px-1 py-0.5 border-slate-300"></select>
+            <label class="flex items-center space-x-1"><input type="checkbox" id="chkCorrRnames" class="rounded border-slate-300"><span>Variable names</span></label>
+            <label class="flex items-center space-x-1"><input type="checkbox" id="chkCorrArrows" class="rounded border-slate-300"><span>Arrows</span></label>
+        </div>
+    </div>
+    <div id="corrCircleDiv" class="w-full h-[450px]"></div>
+</div>
+                </div>
+            </div>
+
+            <!-- DIAGNOSTICS TAB (enhanced) -->
+            <div id="tab-diagnostics" class="tab-content hidden space-y-4">
+
+                <!-- Diagnostic controls -->
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-sliders text-brand-600"></i>
+                            Diagnostic Parameters (T² & Q)
+                        </h3>
+                        <span class="text-[11px] text-slate-400 italic">Limits computed from F-distribution and Jackson–Mudholkar approximation</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+                        <div>
+    <label class="block font-medium text-slate-700 mb-1">Q axis scale</label>
+    <select id="diagQScale" class="w-full rounded border-slate-300 p-1.5 border">
+        <option value="log" selected>Log₁₀ (R-style)</option>
+        <option value="linear">Linear</option>
+    </select>
+</div>
+                        <div>
+                            <label class="block font-medium text-slate-700 mb-1">Components for T²/Q</label>
+                            <select id="diagKMode" class="w-full rounded border-slate-300 p-1.5 border">
+                                <option value="auto95">Auto: ≥ 95% cumulative variance</option>
+                                <option value="auto90">Auto: ≥ 90% cumulative variance</option>
+                                <option value="model" selected>Same as model (maxK)</option>
+                                <option value="manual">Manual selection</option>
+                            </select>
+                            <input type="number" id="diagKManual" min="1" max="20" value="2" class="mt-1 w-full rounded border-slate-300 p-1.5 border hidden text-center">
+                        </div>
+                        <div>
+                            <label class="block font-medium text-slate-700 mb-1">Confidence level (α)</label>
+                            <select id="diagAlpha" class="w-full rounded border-slate-300 p-1.5 border">
+                                <option value="0.99">99% (action limit)</option>
+                                <option value="0.95" selected>95% (warning limit)</option>
+                                <option value="0.90">90%</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-medium text-slate-700 mb-1">T² limit method</label>
+                            <select id="diagT2Method" class="w-full rounded border-slate-300 p-1.5 border">
+                                <option value="f" selected>F-distribution (rigorous)</option>
+                                <option value="chi2">χ² approximation</option>
+                            </select>
+                        </div>
+                        <div>
+    <label class="block font-medium text-slate-700 mb-1">Plot type (T²/Q)</label>
+    <select id="diagPlotType" class="w-full rounded border-slate-300 p-1.5 border">
+        <option value="influence" selected>Influence Plot (T² vs Q)</option>
+        <option value="t2andq">T² &amp; Q vs Sample</option>
+        <option value="both">Both</option>
+    </select>
+</div>
+                        <div class="flex items-end">
+                            <button id="btnRecomputeDiag" class="w-full bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded font-medium transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-sync"></i> Recompute
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Summary block -->
+                    <div id="diagSummary" class="mt-3 p-3 bg-slate-50 rounded border border-slate-200 text-xs text-slate-700 space-y-1">
+                        Compute a PCA model to see diagnostic summary.
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div id="influencePlotPanel" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                        <h3 class="font-bold text-slate-800 text-sm">Influence Plot — T² vs Q Residuals</h3>
+                        <p class="text-xs text-slate-500">Solid/dashed/dotted red lines = 95% / 99% / 99.9% control limits. Points beyond both = strong outliers.</p>
+                        <div id="influencePlotDiv" class="w-full h-96"></div>
+                    </div>
+                    <div id="t2qSamplePanel" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2 hidden">
+                        <h3 class="font-bold text-slate-800 text-sm">T² and Q Index vs Sample</h3>
+                        <p class="text-xs text-slate-500">Horizontal red lines = 95% (solid), 99% (dashed), 99.9% (dotted) control limits — R-style.</p>
+                        <div id="t2qSamplePlotDiv" class="w-full h-96"></div>
+                    </div>
+                    <div id="varPerVarPanel" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                        <h3 class="font-bold text-slate-800 text-sm">Explained Variance per Individual Variable</h3>
+                        <p class="text-xs text-slate-500">Communalities on the retained components.</p>
+                        <div id="varPerVarDiv" class="w-full h-96"></div>
+                    </div>
+                </div>
+
+                <!-- Outliers table -->
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-2">Sample Diagnostics Table</h3>
+                    <div class="overflow-x-auto max-h-72 custom-scrollbar border border-slate-100 rounded-lg">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 sticky top-0 border-b">
+                                <tr>
+                                    <th class="p-2">#</th>
+                                    <th class="p-2">Label</th>
+                                    <th class="p-2">T²</th>
+                                    <th class="p-2">Q</th>
+                                    <th class="p-2">T² flag</th>
+                                    <th class="p-2">Q flag</th>
+                                    <th class="p-2">Set</th>
+                                </tr>
+                            </thead>
+                            <tbody id="diagTableBody" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- IMPUTE TAB -->
+            <div id="tab-impute" class="tab-content hidden space-y-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm">Missing Data Reconstruction (NIPALS)</h3>
+                        <p class="text-xs text-slate-500">Factor-based imputation via iterative SVD.</p>
+                    </div>
+                    <div class="flex items-center space-x-4 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+                        <span>Components:</span>
+                        <input type="number" id="imputeComps" min="1" max="10" value="2" class="w-16 rounded border border-slate-300 p-1 text-center">
+                        <button id="btnRunImputation" class="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded font-medium flex items-center space-x-1">
+                            <i class="fa-solid fa-play"></i><span>Run Imputation</span>
+                        </button>
+                    </div>
+                    <div id="imputationStatus" class="text-xs text-slate-600 italic"></div>
+                    <div class="overflow-x-auto max-h-80 custom-scrollbar border border-slate-100 rounded-lg">
+                        <table class="w-full text-xs text-left text-slate-600">
+                            <thead class="bg-slate-50 text-slate-700 sticky top-0 border-b">
+                                <tr id="imputedTableHeader"></tr>
+                            </thead>
+                            <tbody id="imputedTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div class="flex justify-end">
+                        <button id="btnDownloadImputed" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded font-medium flex items-center space-x-1 hidden">
+                            <i class="fa-solid fa-file-excel"></i><span>Download Imputed</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Modal -->
+<div id="authorModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+        <div class="flex justify-between items-center border-b pb-3">
+            <h3 class="text-base font-bold text-slate-800">Author Information</h3>
+            <button id="btnCloseAuthorModal" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+        </div>
+        <div class="space-y-3 text-xs text-slate-600">
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100 space-y-2">
+                <p class="font-bold text-slate-800 text-sm">Scientific Authors:</p>
+                <ul class="list-disc pl-4 space-y-1">
+                    <li><strong>Giorgio Marrubini</strong> - giorgio.marrubini@unipv.it</li>
+                    <li><strong>Camillo Melzi</strong> - camillomelzi@gmail.com</li>
+                </ul>
+            </div>
+            <p class="text-slate-400 italic text-[11px]">v12: wide-matrix (P &gt; N) PCA via Gram matrix + tolerant locale-aware number parsing (dot &amp; comma decimals, BOM stripping).</p>
+        </div>
+        <div class="flex justify-end pt-2">
+            <button id="btnCloseAuthorModal2" class="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs rounded-md font-medium">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ================================================================
+   GLOBAL STATE
+   ================================================================ */
+const state = {
+    rawData: [],
+    testFileData: null,
+    columns: [],
+    rowNamesCol: '',
+    quantCols: [],
+    qualCol: '',
+    processedData: null,
+    imputedData: null
+};
+
+const DOM = {
+    sidebar: document.getElementById('sidebar'),
+    btnToggleSidebar: document.getElementById('btnToggleSidebar'),
+    sidebarToggleIcon: document.getElementById('sidebarToggleIcon'),
+    sampleDataSelect: document.getElementById('sampleDataSelect'),
+    fileInput: document.getElementById('fileInput'),
+    csvHeader: document.getElementById('csvHeader'),
+    csvDelimiter: document.getElementById('csvDelimiter'),
+    btnPasteClipboard: document.getElementById('btnPasteClipboard'),
+    selectRowNames: document.getElementById('selectRowNames'),
+    quantVarList: document.getElementById('quantVarList'),
+    qualVarList: document.getElementById('qualVarList'),
+    scoreGroupVar: document.getElementById('scoreGroupVar'),
+    testGroupVar: document.getElementById('testGroupVar'),
+    chkCenter: document.getElementById('chkCenter'),
+    chkScale: document.getElementById('chkScale'),
+    numComponents: document.getElementById('numComponents'),
+    chkVarimax: document.getElementById('chkVarimax'),
+    testSplitMode: document.getElementById('testSplitMode'),
+    testRandomContainer: document.getElementById('testRandomContainer'),
+    rngTestSplit: document.getElementById('rngTestSplit'),
+    lblTrainPct: document.getElementById('lblTrainPct'),
+    lblTestPct: document.getElementById('lblTestPct'),
+    testGroupContainer: document.getElementById('testGroupContainer'),
+    selectTestGroupValue: document.getElementById('selectTestGroupValue'),
+    testFileContainer: document.getElementById('testFileContainer'),
+    testFileInput: document.getElementById('testFileInput'),
+    btnComputePCA: document.getElementById('btnComputePCA'),
+    btnExportExcel: document.getElementById('btnExportExcel'),
+    dataSummaryText: document.getElementById('dataSummaryText'),
+    tableHeaderRow: document.getElementById('tableHeaderRow'),
+    tableBody: document.getElementById('tableBody'),
+    tableSearch: document.getElementById('tableSearch'),
+    tableRowCount: document.getElementById('tableRowCount'),
+    authorModal: document.getElementById('authorModal'),
+    btnAuthorModal: document.getElementById('btnAuthorModal'),
+    btnCloseAuthorModal: document.getElementById('btnCloseAuthorModal'),
+    btnCloseAuthorModal2: document.getElementById('btnCloseAuthorModal2'),
+    btnResetAll: document.getElementById('btnResetAll'),
+    diagKMode: document.getElementById('diagKMode'),
+    diagQScale: document.getElementById('diagQScale'),
+    diagKManual: document.getElementById('diagKManual'),
+    diagAlpha: document.getElementById('diagAlpha'),
+    diagT2Method: document.getElementById('diagT2Method'),
+    btnRecomputeDiag: document.getElementById('btnRecomputeDiag'),
+    diagSummary: document.getElementById('diagSummary'),
+    diagTableBody: document.getElementById('diagTableBody')
+};
+
+/* ================================================================
+   STATISTICAL UTILITIES
+   ================================================================ */
+function logGamma(x) {
+    const g = 7;
+    const C = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+               771.32342877765313, -176.61502916214059, 12.507343278686905,
+               -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
+    x -= 1;
+    let a = C[0];
+    const t = x + g + 0.5;
+    for (let i = 1; i < g + 2; i++) a += C[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+
+function betacf(a, b, x) {
+    const MAXIT = 200, EPS = 3e-12, FPMIN = 1e-30;
+    const qab = a + b, qap = a + 1, qam = a - 1;
+    let c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+    d = 1 / d;
+    let h = d;
+    for (let m = 1; m <= MAXIT; m++) {
+        const m2 = 2 * m;
+        let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1 / d; h *= d * c;
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1 / d;
+        const del = d * c; h *= del;
+        if (Math.abs(del - 1) < EPS) break;
+    }
+    return h;
+}
+
+function incompleteBeta(a, b, x) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) +
+                        a * Math.log(x) + b * Math.log(1 - x));
+    if (x < (a + 1) / (a + b + 2)) return bt * betacf(a, b, x) / a;
+    return 1 - bt * betacf(b, a, 1 - x) / b;
+}
+
+function fCDF(x, d1, d2) {
+    if (x <= 0) return 0;
+    return incompleteBeta(d1 / 2, d2 / 2, d1 * x / (d1 * x + d2));
+}
+
+function fQuantile(p, d1, d2) {
+    let lo = 0, hi = 1000;
+    for (let i = 0; i < 100; i++) {
+        const mid = (lo + hi) / 2;
+        if (fCDF(mid, d1, d2) < p) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+}
+
+function normQuantile(p) {
+    const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+               1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+    const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+               6.680131188771972e+01, -1.328068155288572e+01];
+    const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+               -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+    const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00,
+               3.754408661907416e+00];
+    const pLow = 0.02425, pHigh = 1 - pLow;
+    let q, r;
+    if (p < pLow) {
+        q = Math.sqrt(-2 * Math.log(p));
+        return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) /
+               ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    } else if (p <= pHigh) {
+        q = p - 0.5; r = q * q;
+        return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q /
+               (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+    } else {
+        q = Math.sqrt(-2 * Math.log(1 - p));
+        return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) /
+                ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    }
+}
+
+/* ================================================================
+   HELPER: missing values & locale-aware number parsing
+   ================================================================ */
+function isMissingValue(v) {
+    if (v === null || v === undefined) return true;
+    if (typeof v === 'number') return isNaN(v);
+    if (typeof v === 'boolean') return false;
+    if (typeof v === 'string') {
+        const t = v.trim();
+        if (t === '' || t === '-') return true;
+        const u = t.toUpperCase();
+        if (u === 'NA' || u === 'N/A' || u === 'NAN' || u === 'NULL') return true;
+        return false;
+    }
+    return false;
+}
+
+/* === v12 FIX A.1: locale-aware number parser === */
+function toNumericOrNaN(v) {
+    if (v === null || v === undefined) return NaN;
+    if (typeof v === 'number') return isNaN(v) ? NaN : v;
+    if (typeof v === 'boolean') return NaN;
+    const s = String(v).trim();
+    if (s === '' || s === '-') return NaN;
+    const u = s.toUpperCase();
+    if (u === 'NA' || u === 'N/A' || u === 'NAN' || u === 'NULL') return NaN;
+    // 1) Direct parse (dot decimal)
+    let n = Number(s);
+    if (!isNaN(n)) return n;
+    // 2) European decimal comma: "2,5" → 2.5
+    if (s.includes(',')) {
+        n = Number(s.replace(',', '.'));
+        if (!isNaN(n)) return n;
+        // 3) Thousands dot + decimal comma: "1.234,56" → 1234.56
+        n = Number(s.replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(n)) return n;
+    }
+    return NaN;
+}
+
+function isNumericColumn(col) {
+    let nonEmpty = 0, numeric = 0;
+    for (const row of state.rawData) {
+        const v = row[col];
+        if (isMissingValue(v)) continue;
+        nonEmpty++;
+        if (!isNaN(toNumericOrNaN(v))) numeric++;
+    }
+    return nonEmpty > 0 && (numeric / nonEmpty) >= 0.8;
+}
+
+function filterCompleteRows(rows, quantCols) {
+    return rows.filter(row => quantCols.every(c => !isNaN(toNumericOrNaN(row[c]))));
+}
+
+function buildColumnsUnion(data) {
+    const set = new Set();
+    data.forEach(row => { if (row && typeof row === 'object') Object.keys(row).forEach(k => set.add(k)); });
+    return Array.from(set);
+}
+
+/* ================================================================
+   BOOTSTRAP
+   ================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+    initTabs();
+    initModal();
+    initEventListeners();
+    loadSampleData('iris');
+});
+
+function initTabs() {
+    const tabs = document.querySelectorAll('.tab-btn');
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            tabs.forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            tab.classList.add('active');
+            document.getElementById(tab.getAttribute('data-tab')).classList.remove('hidden');
+            window.dispatchEvent(new Event('resize'));
+        });
+    });
+}
+
+function initModal() {
+    DOM.btnAuthorModal.addEventListener('click', () => DOM.authorModal.classList.remove('hidden'));
+    DOM.btnCloseAuthorModal.addEventListener('click', () => DOM.authorModal.classList.add('hidden'));
+    DOM.btnCloseAuthorModal2.addEventListener('click', () => DOM.authorModal.classList.add('hidden'));
+}
+
+function initEventListeners() {
+    DOM.diagQScale.addEventListener('change', renderDiagnostics);
+    DOM.btnToggleSidebar.addEventListener('click', toggleSidebar);
+    DOM.sampleDataSelect.addEventListener('change', e => { if (e.target.value) loadSampleData(e.target.value); });
+    DOM.fileInput.addEventListener('change', handleFileUpload);
+    DOM.btnPasteClipboard.addEventListener('click', handleClipboardPaste);
+    DOM.btnComputePCA.addEventListener('click', runPCA);
+    DOM.btnResetAll.addEventListener('click', resetAll);
+    DOM.tableSearch.addEventListener('input', filterTable);
+    DOM.btnExportExcel.addEventListener('click', exportToExcel);
+    DOM.testSplitMode.addEventListener('change', handleTestSplitModeChange);
+    DOM.rngTestSplit.addEventListener('input', e => {
+        DOM.lblTrainPct.textContent = `${e.target.value}%`;
+        DOM.lblTestPct.textContent = `${100 - e.target.value}%`;
+    });
+    DOM.testFileInput.addEventListener('change', handleTestSetFileUpload);
+
+    DOM.selectRowNames.addEventListener('change', handleRowNamesChange);
+    DOM.quantVarList.addEventListener('change', handleQuantChange);
+    DOM.qualVarList.addEventListener('change', handleQualChange);
+
+    DOM.scoreGroupVar.addEventListener('change', () => { if (state.processedData) updateScorePlot(); });
+    DOM.testGroupVar.addEventListener('change', updateTestGroupValues);
+    document.getElementById('diagPlotType').addEventListener('change', () => {
+    if (state.processedData) renderDiagnostics();
+});
+    document.getElementById('scoreDimX').addEventListener('change', updateScorePlot);
+    document.getElementById('scoreDimY').addEventListener('change', updateScorePlot);
+    document.getElementById('scoreDimZ').addEventListener('change', updateScorePlot);
+    document.getElementById('chkScoreLabels').addEventListener('change', updateScorePlot);
+    document.getElementById('chkHotellingT2').addEventListener('change', updateScorePlot);
+    document.getElementById('chkConvexHull').addEventListener('change', updateScorePlot);
+    document.getElementById('chk3DScore').addEventListener('change', toggle3DScoreMode);
+
+    document.getElementById('loadingDimX').addEventListener('change', updateLoadingPlot);
+    document.getElementById('loadingDimY').addEventListener('change', updateLoadingPlot);
+    document.getElementById('loadingBarComp').addEventListener('change', updateLoadingBarPlot);
+document.getElementById('corrDimX').addEventListener('change', renderCorrelationCircle);
+document.getElementById('corrDimY').addEventListener('change', renderCorrelationCircle);
+document.getElementById('chkCorrRnames').addEventListener('change', renderCorrelationCircle);
+document.getElementById('chkCorrArrows').addEventListener('change', renderCorrelationCircle);
+
+    document.getElementById('btnRunImputation').addEventListener('click', runMissingDataImputation);
+
+    DOM.diagKMode.addEventListener('change', () => {
+        DOM.diagKManual.classList.toggle('hidden', DOM.diagKMode.value !== 'manual');
+        renderDiagnostics();
+    });
+    DOM.diagKManual.addEventListener('input', renderDiagnostics);
+    DOM.diagAlpha.addEventListener('change', renderDiagnostics);
+    DOM.diagT2Method.addEventListener('change', renderDiagnostics);
+    DOM.btnRecomputeDiag.addEventListener('click', renderDiagnostics);
+}
+
+function toggleSidebar() {
+    DOM.sidebar.classList.toggle('collapsed');
+    const isCollapsed = DOM.sidebar.classList.contains('collapsed');
+    DOM.sidebarToggleIcon.classList.toggle('fa-chevron-left', !isCollapsed);
+    DOM.sidebarToggleIcon.classList.toggle('fa-chevron-right', isCollapsed);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 305);
+}
+
+function handleTestSplitModeChange() {
+    const mode = DOM.testSplitMode.value;
+    DOM.testRandomContainer.classList.toggle('hidden', mode !== 'random');
+    DOM.testGroupContainer.classList.toggle('hidden', mode !== 'group');
+    DOM.testFileContainer.classList.toggle('hidden', mode !== 'file');
+    if (mode === 'group') updateTestGroupValues();
+}
+
+function updateTestGroupValues() {
+    const col = DOM.testGroupVar.value;
+    DOM.selectTestGroupValue.innerHTML = '';
+    if (!col || !state.rawData || state.rawData.length === 0) return;
+    const cats = [...new Set(state.rawData.map(r => r[col]))]
+        .filter(v => v !== undefined && v !== null && String(v).trim() !== '');
+    cats.forEach(c => {
+        const opt = document.createElement('option'); opt.value = c; opt.textContent = c;
+        DOM.selectTestGroupValue.appendChild(opt);
+    });
+}
+
+/* === v12 FIX A.3: locale-aware parsing in test-set file === */
+function handleTestSetFileUpload(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    const fn = file.name.toLowerCase();
+    reader.onload = evt => {
+        if (fn.endsWith('.xlsx') || fn.endsWith('.xls')) {
+            const wb = XLSX.read(evt.target.result, { type: 'binary' });
+            state.testFileData = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null });
+        } else {
+            const text = evt.target.result;
+            const delim = text.includes(';') ? ';' : (text.includes('\t') ? '\t' : ',');
+            const lines = text.trim().split('\n').filter(l => l.length > 0);
+            const headers = lines[0].split(delim).map(h =>
+                h.replace(/^["']|["']$/g, '').replace(/^\uFEFF/, '').trim());
+            const data = [];
+            for (let i = 1; i < lines.length; i++) {
+                const vals = lines[i].split(delim).map(v => v.replace(/^["']|["']$/g, '').trim());
+                const row = {};
+                headers.forEach((h, idx) => {
+                    const v = vals[idx];
+                    if (v === undefined || v === '') { row[h] = null; return; }
+                    const s = String(v).trim();
+                    const u = s.toUpperCase();
+                    if (s === '-' || u === 'NA' || u === 'N/A' || u === 'NAN' || u === 'NULL') { row[h] = null; return; }
+                    let n = Number(s);
+                    if (!isNaN(n)) { row[h] = n; return; }
+                    if (s.includes(',')) {
+                        n = Number(s.replace(',', '.'));
+                        if (!isNaN(n)) { row[h] = n; return; }
+                        n = Number(s.replace(/\./g, '').replace(',', '.'));
+                        if (!isNaN(n)) { row[h] = n; return; }
+                    }
+                    row[h] = s;
+                });
+                data.push(row);
+            }
+            state.testFileData = data;
+        }
+    };
+    if (fn.endsWith('.xlsx') || fn.endsWith('.xls')) reader.readAsBinaryString(file);
+    else reader.readAsText(file);
+}
+
+/* ================================================================
+   SAMPLE DATA
+   ================================================================ */
+function loadSampleData(type) {
+    let data = [];
+    if (type === 'iris') {
+        const species = ['setosa', 'versicolor', 'virginica'];
+        for (let i = 0; i < 150; i++) {
+            const sp = species[Math.floor(i / 50)];
+            const shift = sp === 'setosa' ? -1.5 : (sp === 'versicolor' ? 0 : 1.5);
+            data.push({
+                ID: `Obs_${i+1}`,
+                Sepal_Length: +(5.8 + shift + (Math.random()-0.5)*1.2).toFixed(2),
+                Sepal_Width: +(3.0 - shift*0.3 + (Math.random()-0.5)*0.8).toFixed(2),
+                Petal_Length: +(3.7 + shift*1.8 + (Math.random()-0.5)*1.0).toFixed(2),
+                Petal_Width: +(1.2 + shift*0.8 + (Math.random()-0.5)*0.5).toFixed(2),
+                Species: sp
+            });
+        }
+    } else if (type === 'wine') {
+        const classes = ['Barolo', 'Grignolino', 'Barbera'];
+        for (let i = 0; i < 120; i++) {
+            const cls = classes[i % 3];
+            data.push({
+                ID: `Wine_${i+1}`,
+                Alcohol: +(12.5 + Math.random()*2).toFixed(2),
+                Malic_Acid: +(1.5 + Math.random()*2).toFixed(2),
+                Ash: +(2.2 + Math.random()*0.8).toFixed(2),
+                Alcalinity: +(15 + Math.random()*10).toFixed(1),
+                Magnesium: +(80 + Math.random()*40).toFixed(0),
+                Total_Phenols: +(1.8 + Math.random()*1.5).toFixed(2),
+                Flavanoids: +(1.0 + Math.random()*2.0).toFixed(2),
+                Class: cls
+            });
+        }
+    } else if (type === 'synthetic') {
+        for (let i = 0; i < 50; i++) {
+            data.push({
+                Sample: `S_${i+1}`,
+                Temp: +(20 + Math.random()*15).toFixed(1),
+                Pressure: +(100 + Math.random()*20).toFixed(1),
+                pH: +(6.5 + Math.random()*2).toFixed(2),
+                Yield: +(75 + Math.random()*20).toFixed(1),
+                Viscosity: +(12 + Math.random()*5).toFixed(2),
+                Batch: i % 2 === 0 ? 'Batch_A' : 'Batch_B'
+            });
+        }
+    } else if (type === 'wide') {
+        const groups = ['G1', 'G2'];
+        for (let i = 0; i < 8; i++) {
+            const row = { ID: `W_${i+1}`, Group: groups[i % 2] };
+            for (let j = 1; j <= 20; j++) {
+                row[`Var_${String(j).padStart(2,'0')}`] =
+                    +((i === 0 ? 1 : Math.sin(i * j * 0.7) + Math.random() * 0.4)).toFixed(3);
+            }
+            data.push(row);
+        }
+    }
+    processNewData(data);
+}
+
+/* ================================================================
+   FILE & CLIPBOARD
+   ================================================================ */
+function handleFileUpload(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    const fn = file.name.toLowerCase();
+    if (fn.endsWith('.xlsx') || fn.endsWith('.xls')) {
+        reader.onload = evt => {
+            const wb = XLSX.read(evt.target.result, { type: 'binary' });
+            const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null });
+            processNewData(json);
+        };
+        reader.readAsBinaryString(file);
+    } else {
+        reader.onload = evt => parseCSVText(evt.target.result);
+        reader.readAsText(file);
+    }
+}
+
+function handleClipboardPaste() {
+    navigator.clipboard.readText().then(text => { if (text) parseCSVText(text); })
+        .catch(() => alert("Clipboard not accessible."));
+}
+
+/* === v12 FIX A.2: BOM stripping + locale-aware parsing === */
+function parseCSVText(text) {
+    let delim = DOM.csvDelimiter.value;
+    if (delim === 'auto') {
+        if (text.includes(';')) delim = ';';
+        else if (text.includes('\t')) delim = '\t';
+        else delim = ',';
+    }
+    const lines = text.trim().split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    if (lines.length < 2) return;
+    const headers = lines[0].split(delim).map(h =>
+        h.replace(/^["']|["']$/g, '').replace(/^\uFEFF/, '').trim());
+    const data = [];
+    for (let i = 1; i < lines.length; i++) {
+        const vals = lines[i].split(delim).map(v => v.replace(/^["']|["']$/g, '').trim());
+        const row = {};
+        headers.forEach((h, idx) => {
+            const v = vals[idx];
+            if (v === undefined || v === '') { row[h] = null; return; }
+            const s = String(v).trim();
+            const u = s.toUpperCase();
+            if (s === '-' || u === 'NA' || u === 'N/A' || u === 'NAN' || u === 'NULL') { row[h] = null; return; }
+            let n = Number(s);
+            if (!isNaN(n)) { row[h] = n; return; }
+            if (s.includes(',')) {
+                n = Number(s.replace(',', '.'));
+                if (!isNaN(n)) { row[h] = n; return; }
+                n = Number(s.replace(/\./g, '').replace(',', '.'));
+                if (!isNaN(n)) { row[h] = n; return; }
+            }
+            row[h] = s;
+        });
+        data.push(row);
+    }
+    processNewData(data);
+}
+
+function processNewData(data) {
+    if (!data || data.length === 0) return;
+    state.rawData = data;
+    state.columns = buildColumnsUnion(data);
+    populateVariableSelectors();
+    renderDataTable();
+
+    let missing = 0;
+    data.forEach(row => state.columns.forEach(c => { if (isMissingValue(row[c])) missing++; }));
+    DOM.dataSummaryText.textContent =
+        `Dataset: ${data.length} rows, ${state.columns.length} columns.` +
+        (missing > 0 ? ` Missing: ${missing}.` : '');
+    DOM.tableRowCount.textContent = `${data.length} rows`;
+
+    runPCA();
+}
+
+/* ---------- Helpers: variable-selection bookkeeping ---------- */
+function countUniqueValues(col) {
+    const set = new Set();
+    for (const row of state.rawData) {
+        const v = row[col];
+        if (isMissingValue(v)) continue;
+        set.add(String(v));
+        if (set.size > 12) return set.size;
+    }
+    return set.size;
+}
+
+function getQuantCheckboxes() {
+    return Array.from(DOM.quantVarList.querySelectorAll('.quant-checkbox'));
+}
+function getQualCheckboxes() {
+    return Array.from(DOM.qualVarList.querySelectorAll('.qual-checkbox'));
+}
+function getSelectedQuantCols() {
+    return getQuantCheckboxes().filter(cb => cb.checked).map(cb => cb.value);
+}
+function getSelectedQualCols() {
+    return getQualCheckboxes().filter(cb => cb.checked).map(cb => cb.value);
+}
+function setQuantChecked(col, checked) {
+    getQuantCheckboxes().forEach(cb => { if (cb.value === col) cb.checked = checked; });
+}
+function setQualChecked(col, checked) {
+    getQualCheckboxes().forEach(cb => { if (cb.value === col) cb.checked = checked; });
+}
+
+function refreshGroupSelectors() {
+    const quals = getSelectedQualCols();
+
+    const prevScore = DOM.scoreGroupVar.value;
+    DOM.scoreGroupVar.innerHTML = '<option value="">None</option>';
+    quals.forEach(q => {
+        const o = document.createElement('option');
+        o.value = q; o.textContent = q;
+        DOM.scoreGroupVar.appendChild(o);
+    });
+    DOM.scoreGroupVar.value = quals.includes(prevScore) ? prevScore : (quals[0] || '');
+
+    const prevTest = DOM.testGroupVar.value;
+    DOM.testGroupVar.innerHTML = '';
+    quals.forEach(q => {
+        const o = document.createElement('option');
+        o.value = q; o.textContent = q;
+        DOM.testGroupVar.appendChild(o);
+    });
+    if (quals.length > 0) {
+        DOM.testGroupVar.value = quals.includes(prevTest) ? prevTest : quals[0];
+    }
+    updateTestGroupValues();
+}
+
+function handleRowNamesChange() {
+    const col = DOM.selectRowNames.value;
+    if (col) setQuantChecked(col, false);
+    refreshGroupSelectors();
+}
+
+function handleQuantChange(e) {
+    if (!e.target.classList.contains('quant-checkbox')) return;
+    if (e.target.checked) setQualChecked(e.target.value, false);
+    refreshGroupSelectors();
+}
+
+function handleQualChange(e) {
+    if (!e.target.classList.contains('qual-checkbox')) return;
+    if (e.target.checked) setQuantChecked(e.target.value, false);
+    refreshGroupSelectors();
+    if (state.processedData) updateScorePlot();
+}
+
+function populateVariableSelectors() {
+    DOM.selectRowNames.innerHTML = '<option value="">-- None --</option>';
+    DOM.quantVarList.innerHTML = '';
+    DOM.qualVarList.innerHTML = '';
+
+    state.columns.forEach(col => {
+        const isNum = isNumericColumn(col);
+
+        const o1 = document.createElement('option'); o1.value = col; o1.textContent = col;
+        DOM.selectRowNames.appendChild(o1);
+
+        if (isNum) {
+            const lbl = document.createElement('label');
+            lbl.className = 'flex items-center space-x-2 text-xs text-slate-700 cursor-pointer';
+            lbl.innerHTML = `<input type="checkbox" value="${col}" checked class="quant-checkbox rounded border-slate-300 text-brand-600"><span>${col}</span>`;
+            DOM.quantVarList.appendChild(lbl);
+        }
+
+        if (!isNum || countUniqueValues(col) <= 12) {
+            const lbl = document.createElement('label');
+            lbl.className = 'flex items-center space-x-2 text-xs text-slate-700 cursor-pointer';
+            lbl.innerHTML = `<input type="checkbox" value="${col}" class="qual-checkbox rounded border-slate-300 text-brand-600"><span>${col}</span>`;
+            DOM.qualVarList.appendChild(lbl);
+        }
+    });
+
+    if (getQuantCheckboxes().length === 0) {
+        DOM.quantVarList.innerHTML = '<span class="text-slate-400 italic">No numeric variables detected</span>';
+    }
+    if (getQualCheckboxes().length === 0) {
+        DOM.qualVarList.innerHTML = '<span class="text-slate-400 italic">No qualitative variables detected</span>';
+    }
+
+    for (const c of ['ID', 'Name', 'Sample', 'SampleID', 'Campione']) {
+        if (state.columns.includes(c)) { DOM.selectRowNames.value = c; break; }
+    }
+    for (const c of ['Category', 'Species', 'Class', 'Batch', 'Group']) {
+        const cb = getQualCheckboxes().find(x => x.value === c);
+        if (cb) { cb.checked = true; break; }
+    }
+
+    getSelectedQualCols().forEach(c => setQuantChecked(c, false));
+    if (DOM.selectRowNames.value) setQuantChecked(DOM.selectRowNames.value, false);
+
+    refreshGroupSelectors();
+}
+
+function renderDataTable() {
+    DOM.tableHeaderRow.innerHTML = '';
+    DOM.tableBody.innerHTML = '';
+    state.columns.forEach(col => {
+        const th = document.createElement('th');
+        th.className = 'p-2.5 font-semibold text-slate-700';
+        th.textContent = col;
+        DOM.tableHeaderRow.appendChild(th);
+    });
+    state.rawData.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition';
+        state.columns.forEach(col => {
+            const td = document.createElement('td');
+            const v = row[col];
+            if (isMissingValue(v)) {
+                td.className = 'p-2.5 border-t border-slate-100 text-slate-400 italic';
+                td.textContent = 'NA';
+            } else {
+                td.className = 'p-2.5 border-t border-slate-100 whitespace-nowrap';
+                td.textContent = v;
+            }
+            tr.appendChild(td);
+        });
+        DOM.tableBody.appendChild(tr);
+    });
+}
+
+function filterTable() {
+    const q = DOM.tableSearch.value.toLowerCase();
+    DOM.tableBody.querySelectorAll('tr').forEach(row => {
+        row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+function resetAll() {
+    DOM.sampleDataSelect.value = '';
+    DOM.fileInput.value = '';
+    state.rawData = [];
+    state.columns = [];
+    state.processedData = null;
+    state.testFileData = null;
+    DOM.dataSummaryText.textContent = "No dataset loaded.";
+    DOM.tableHeaderRow.innerHTML = '';
+    DOM.tableBody.innerHTML = '';
+    DOM.quantVarList.innerHTML = '<span class="text-slate-400 italic">Load data</span>';
+    DOM.qualVarList.innerHTML = '<span class="text-slate-400 italic">Load data</span>';
+    DOM.selectRowNames.innerHTML = '<option value="">-- None --</option>';
+    DOM.scoreGroupVar.innerHTML = '<option value="">None</option>';
+    DOM.testGroupVar.innerHTML = '';
+    DOM.selectTestGroupValue.innerHTML = '';
+    DOM.diagSummary.textContent = 'Compute a PCA model to see diagnostic summary.';
+    DOM.diagTableBody.innerHTML = '';
+}
+
+/* ================================================================
+   EIGEN / VARIMAX
+   ================================================================ */
+function computeEigen(A) {
+    const n = A.length;
+    let V = math.identity(n).toArray();
+    let D = A.map(r => [...r]);
+    for (let iter = 0; iter < 100; iter++) {
+        let max = 0, p = 0, q = 0;
+        for (let i = 0; i < n - 1; i++) {
+            for (let j = i + 1; j < n; j++) {
+                if (Math.abs(D[i][j]) > max) { max = Math.abs(D[i][j]); p = i; q = j; }
+            }
+        }
+        if (max < 1e-10) break;
+        const phi = 0.5 * Math.atan2(2 * D[p][q], D[q][q] - D[p][p]);
+        const c = Math.cos(phi), s = Math.sin(phi);
+        const J = math.identity(n).toArray();
+        J[p][p] = c; J[p][q] = s; J[q][p] = -s; J[q][q] = c;
+        D = math.multiply(math.transpose(J), math.multiply(D, J));
+        V = math.multiply(V, J);
+    }
+    return { values: D.map((r, i) => r[i]), vectors: V };
+}
+
+function varimaxRotation(L, gamma = 1.0, maxIter = 50, tol = 1e-6) {
+    const p = L.length, k = L[0].length;
+    let R = math.identity(k).toArray();
+    let L_rot = math.multiply(L, R);
+    for (let iter = 0; iter < maxIter; iter++) {
+        let d = 0;
+        for (let i = 0; i < k - 1; i++) {
+            for (let j = i + 1; j < k; j++) {
+                const x = L_rot.map(r => r[i]);
+                const y = L_rot.map(r => r[j]);
+                const u = x.map((xi, idx) => xi*xi - y[idx]*y[idx]);
+                const v = x.map((xi, idx) => 2*xi*y[idx]);
+                const A = math.sum(u), B = math.sum(v);
+                const C = math.sum(u.map((ui, idx) => ui*ui - v[idx]*v[idx]));
+                const D = math.sum(u.map((ui, idx) => 2*ui*v[idx]));
+                const num = D - 2*A*B/p;
+                const den = C - (A*A - B*B)/p;
+                const phi = 0.25 * Math.atan2(num, den);
+                const c = Math.cos(phi), s = Math.sin(phi);
+                d += Math.abs(s);
+                L_rot.forEach(r => {
+                    const xi = r[i], yi = r[j];
+                    r[i] = c*xi + s*yi;
+                    r[j] = -s*xi + c*yi;
+                });
+            }
+        }
+        if (d < tol) break;
+    }
+    return { loadings: L_rot };
+}
+
+/* ================================================================
+   MAIN PCA
+   ================================================================ */
+function runPCA() {
+    if (!state.rawData || state.rawData.length === 0) return;
+
+    const rowCol = DOM.selectRowNames.value;
+    const qualColsSel = getSelectedQualCols();
+    const quantCols = getSelectedQuantCols();
+
+    if (quantCols.length < 2) { alert("Select at least 2 quantitative variables."); return; }
+
+    state.rowNamesCol = rowCol;
+    state.qualCols = qualColsSel;
+    state.quantCols = quantCols;
+
+    const splitMode = DOM.testSplitMode.value;
+    let trainRaw = [], testRaw = [];
+    if (splitMode === 'none') trainRaw = [...state.rawData];
+    else if (splitMode === 'random') {
+        const pct = parseInt(DOM.rngTestSplit.value) / 100;
+        state.rawData.forEach(row => { (Math.random() <= pct ? trainRaw : testRaw).push(row); });
+    } else if (splitMode === 'group') {
+        const target = DOM.selectTestGroupValue.value;
+        const groupCol = DOM.testGroupVar.value;
+        if (!groupCol) { alert("Select a qualitative variable for the test group."); return; }
+        trainRaw = state.rawData.filter(r => String(r[groupCol]) !== target);
+        testRaw = state.rawData.filter(r => String(r[groupCol]) === target);
+    }else if (splitMode === 'file') {
+        trainRaw = [...state.rawData];
+        testRaw = state.testFileData || [];
+    }
+
+    const nTb = trainRaw.length, nEb = testRaw.length;
+    trainRaw = filterCompleteRows(trainRaw, quantCols);
+    testRaw = filterCompleteRows(testRaw, quantCols);
+    const nExclTrain = nTb - trainRaw.length;
+    const nExclTest = nEb - testRaw.length;
+
+    const P = quantCols.length;
+    const N = trainRaw.length;
+    if (N < 3) { alert(`Not enough complete training rows (found ${N}).`); return; }
+
+    const trainLabels = [], testLabels = [];
+    const X_train = trainRaw.map((row, i) => {
+        trainLabels.push(rowCol && row[rowCol] ? String(row[rowCol]) : `Train_${i+1}`);
+        return quantCols.map(c => toNumericOrNaN(row[c]));
+    });
+    const X_test = testRaw.map((row, i) => {
+        testLabels.push(rowCol && row[rowCol] ? String(row[rowCol]) : `Test_${i+1}`);
+        return quantCols.map(c => toNumericOrNaN(row[c]));
+    });
+
+    const center = DOM.chkCenter.checked;
+    const scale = DOM.chkScale.checked;
+    const means = [], stds = [];
+    for (let j = 0; j < P; j++) {
+        const colVals = X_train.map(r => r[j]);
+        const m = math.mean(colVals);
+        const s = scale ? math.std(colVals, 'unbiased') : 1.0;
+        means.push(m);
+        stds.push(s === 0 || !isFinite(s) ? 1.0 : s);
+    }
+
+    const X_train_proc = X_train.map(row => row.map((v, j) => {
+        let x = v; if (center) x -= means[j]; if (scale) x /= stds[j]; return x;
+    }));
+    const X_test_proc = X_test.map(row => row.map((v, j) => {
+        let x = v; if (center) x -= means[j]; if (scale) x /= stds[j]; return x;
+    }));
+
+    /* === v12 FIX B: adaptive tall/wide PCA === */
+    let fullEigenvalues, fullEigenvectors, fullScoresTrain, fullScoresTest;
+
+    if (P > N) {
+        /* ---------- WIDE MATRIX (P > N) via Gram matrix ----------
+           G = X Xᵀ / (N-1)   [N × N]
+           Nonzero eigenvalues of XᵀX/(N-1) == those of G
+           Loadings V = Xᵀ U Σ⁻¹  where Σ = √((N-1)·λ_G)
+        ---------------------------------------------------------- */
+        const G_arr = [];
+        for (let i = 0; i < N; i++) {
+            const row = new Array(N).fill(0);
+            for (let j = 0; j < N; j++) {
+                let s = 0;
+                for (let p = 0; p < P; p++) s += X_train_proc[i][p] * X_train_proc[j][p];
+                row[j] = s / (N - 1);
+            }
+            G_arr.push(row);
+        }
+
+        const eigG = computeEigen(G_arr);
+        const idxG = eigG.values.map((_, i) => i).sort((a, b) => eigG.values[b] - eigG.values[a]);
+        const lambdaG = idxG.map(i => Math.max(0, eigG.values[i]));
+        const U_x = [];                         // N × N
+        for (let i = 0; i < N; i++) U_x.push(idxG.map(j => eigG.vectors[i][j]));
+        const sigmaG = lambdaG.map(l => Math.sqrt((N - 1) * l));   // N-vector
+
+        // Pad eigenvalues to length P
+        fullEigenvalues = lambdaG.concat(new Array(Math.max(0, P - N)).fill(0));
+
+        // Loadings V = Xᵀ U Σ⁻¹   (P × P, columns N+1..P are zero)
+        fullEigenvectors = [];
+        for (let p = 0; p < P; p++) {
+            const row = new Array(P).fill(0);
+            for (let k = 0; k < N; k++) {
+                if (sigmaG[k] > 1e-10) {
+                    let s = 0;
+                    for (let i = 0; i < N; i++) s += X_train_proc[i][p] * U_x[i][k];
+                    row[k] = s / sigmaG[k];
+                }
+            }
+            fullEigenvectors.push(row);
+        }
+
+        // Training scores = U Σ   (N × P, columns N+1..P are zero)
+        fullScoresTrain = [];
+        for (let i = 0; i < N; i++) {
+            const row = new Array(P).fill(0);
+            for (let k = 0; k < N; k++) row[k] = U_x[i][k] * sigmaG[k];
+            fullScoresTrain.push(row);
+        }
+
+        // Test scores = X_test_proc · V
+        if (X_test_proc.length > 0) {
+            fullScoresTest = X_test_proc.map(row => {
+                const out = new Array(P).fill(0);
+                for (let k = 0; k < P; k++) {
+                    let s = 0;
+                    for (let p = 0; p < P; p++) s += row[p] * fullEigenvectors[p][k];
+                    out[k] = s;
+                }
+                return out;
+            });
+        } else {
+            fullScoresTest = [];
+        }
+    } else {
+        /* ---------- TALL MATRIX (N >= P) — covariance path ---------- */
+        const X_mat = math.matrix(X_train_proc);
+        const Xt = math.transpose(X_mat);
+        const Cov = math.multiply(Xt, X_mat).map(v => v / (N - 1));
+
+        const eig = computeEigen(Cov.toArray());
+        const idxs = eig.values.map((_, i) => i).sort((a, b) => eig.values[b] - eig.values[a]);
+        fullEigenvalues = idxs.map(i => eig.values[i]);
+        fullEigenvectors = [];
+        for (let r = 0; r < P; r++) fullEigenvectors.push(idxs.map(i => eig.vectors[r][i]));
+
+        fullScoresTrain = X_train_proc.map(row => {
+            const out = new Array(P).fill(0);
+            for (let k = 0; k < P; k++) {
+                let s = 0;
+                for (let p = 0; p < P; p++) s += row[p] * fullEigenvectors[p][k];
+                out[k] = s;
+            }
+            return out;
+        });
+        fullScoresTest = X_test_proc.length > 0
+            ? X_test_proc.map(row => {
+                const out = new Array(P).fill(0);
+                for (let k = 0; k < P; k++) {
+                    let s = 0;
+                    for (let p = 0; p < P; p++) s += row[p] * fullEigenvectors[p][k];
+                    out[k] = s;
+                }
+                return out;
+            })
+            : [];
+    }
+
+    /* === v12 FIX C: guard against non-finite eigenvalues === */
+    if (!isFinite(fullEigenvalues[0]) || fullEigenvalues[0] <= 0) {
+        alert("PCA failed: eigenvalues are non-finite or non-positive.\n" +
+              "Check that all quantitative variables are numeric (no stray text),\n" +
+              "and that not all columns are constant.");
+        return;
+    }
+
+    const totalVar = fullEigenvalues.reduce((a, b) => a + b, 0);
+
+    const userK = parseInt(DOM.numComponents.value) || 5;
+    const epsRank = Math.max(fullEigenvalues[0] * 1e-10, 1e-15);
+    const effectiveRank = fullEigenvalues.filter(e => e > epsRank).length;
+    const maxK = Math.max(1, Math.min(userK, P, N - 1, effectiveRank));
+
+    if (maxK < 2) {
+        alert(`PCA requires at least 2 non-degenerate components.\n` +
+              `Effective rank of your data: ${effectiveRank} (rows=${N}, variables=${P}).\n` +
+              `Check for constant variables or perfectly collinear columns.`);
+        return;
+    }
+
+    const eigenvaluesK = fullEigenvalues.slice(0, maxK);
+    const V_k = fullEigenvectors.map(row => row.slice(0, maxK));
+
+    let Loadings = V_k;
+    let Scores_train = fullScoresTrain.map(r => r.slice(0, maxK));
+    if (DOM.chkVarimax.checked && maxK >= 2) {
+        Loadings = varimaxRotation(V_k).loadings;
+        // Recompute scores with rotated loadings
+        Scores_train = X_train_proc.map(row => {
+            const out = new Array(maxK).fill(0);
+            for (let k = 0; k < maxK; k++) {
+                let s = 0;
+                for (let p = 0; p < P; p++) s += row[p] * Loadings[p][k];
+                out[k] = s;
+            }
+            return out;
+        });
+    }
+    const Scores_test = X_test_proc.length > 0
+        ? X_test_proc.map(row => {
+            const out = new Array(maxK).fill(0);
+            for (let k = 0; k < maxK; k++) {
+                let s = 0;
+                for (let p = 0; p < P; p++) s += row[p] * Loadings[p][k];
+                out[k] = s;
+            }
+            return out;
+        })
+        : [];
+
+    const varExplained = eigenvaluesK.map(e => (e / totalVar) * 100);
+    const varCum = [];
+    varExplained.reduce((a, c, i) => varCum[i] = a + c, 0);
+
+    const fullVarCum = [];
+    fullEigenvalues.reduce((a, e, i) => fullVarCum[i] = a + (e / totalVar) * 100, 0);
+
+    state.processedData = {
+        X_train_proc, X_test_proc,
+        trainLabels, testLabels, trainRaw, testRaw,
+        means, stds,
+        eigenvalues: eigenvaluesK,
+        fullEigenvalues,
+        fullEigenvectors,
+        fullScoresTrain,
+        fullScoresTest,
+        fullVarCum,
+        totalVar, totalNumComponents: P,
+        effectiveRank,
+        wideMode: (P > N),
+        varExplained, varCum,
+        scores: Scores_train,
+        scoresTest: Scores_test,
+        loadings: Loadings,
+        quantCols,
+        maxK,
+        nExcludedTrain: nExclTrain,
+        nExcludedTest: nExclTest,
+        varimaxApplied: DOM.chkVarimax.checked && maxK >= 2
+    };
+
+    if (nExclTrain > 0 || nExclTest > 0) {
+        DOM.dataSummaryText.textContent =
+            `Dataset: ${state.rawData.length} righe. PCA su ${trainRaw.length} righe complete` +
+            (nExclTrain > 0 ? ` (${nExclTrain} NA escluse)` : '') +
+            (nExclTest > 0 ? `, test ${testRaw.length} (${nExclTest} NA escluse)` : '') + '.';
+    }
+
+    updateDimensionDropdowns(maxK);
+    renderScreePlot();
+    updateScorePlot();
+    updateLoadingPlot();
+    updateLoadingBarPlot();
+    renderBiplot();
+    renderCorrelationCircle();
+    renderDiagnostics();
+}
+
+/* ================================================================
+   SCREE / DIM DROPDOWNS
+   ================================================================ */
+function updateDimensionDropdowns(k) {
+    const ids = ['scoreDimX','scoreDimY','scoreDimZ','loadingDimX','loadingDimY','loadingBarComp','corrDimX','corrDimY'];
+    ids.forEach(id => document.getElementById(id).innerHTML = '');
+    for (let i = 1; i <= k; i++) {
+        const opt = `<option value="${i}">PC ${i}</option>`;
+        ids.forEach(id => document.getElementById(id).innerHTML += opt);
+    }
+    if (k >= 2) {
+        document.getElementById('scoreDimY').value = 2;
+        document.getElementById('loadingDimY').value = 2;
+        document.getElementById('corrDimY').value = 2;
+    }
+    if (k >= 3) document.getElementById('scoreDimZ').value = 3;
+}
+
+function renderScreePlot() {
+    if (!state.processedData) return;
+    const { eigenvalues, varExplained, varCum, totalNumComponents } = state.processedData;
+    const xLabels = eigenvalues.map((_, i) => `PC${i+1}`);
+    const t1 = { x: xLabels, y: varExplained, type: 'bar', name: '% Individual', marker: { color: '#0284c7' } };
+    const t2 = { x: xLabels, y: varCum, type: 'scatter', mode: 'lines+markers', name: '% Cumulative',
+                 yaxis: 'y2', line: { color: '#e11d48', width: 2 } };
+    Plotly.newPlot('screePlotDiv', [t1, t2], {
+        margin: { t: 20, b: 40, l: 50, r: 50 },
+        showlegend: true, legend: { orientation: 'h', y: 1.15 },
+        yaxis: { title: 'Explained Variance (%)', range: [0, 105] },
+        yaxis2: { title: 'Cumulative (%)', overlaying: 'y', side: 'right', range: [0, 105] }
+    }, { responsive: true });
+
+    const tb = document.getElementById('varianceTableBody');
+    tb.innerHTML = '';
+    eigenvalues.forEach((e, i) => {
+        tb.innerHTML += `<tr>
+            <td class="p-2 font-semibold">PC${i+1}</td>
+            <td class="p-2">${e.toFixed(3)}</td>
+            <td class="p-2">${varExplained[i].toFixed(2)}%</td>
+            <td class="p-2">${varCum[i].toFixed(2)}%</td></tr>`;
+    });
+}
+
+/* ================================================================
+   SCORE PLOT
+   ================================================================ */
+function updateScorePlot() {
+    if (!state.processedData) return;
+    const { scores, scoresTest, trainLabels, testLabels, trainRaw } = state.processedData;
+    const dimX = parseInt(document.getElementById('scoreDimX').value) - 1;
+    const dimY = parseInt(document.getElementById('scoreDimY').value) - 1;
+    const is3D = document.getElementById('chk3DScore').checked;
+    const showLabels = document.getElementById('chkScoreLabels').checked;
+    const showT2 = document.getElementById('chkHotellingT2').checked;
+    const showHull = document.getElementById('chkConvexHull').checked;
+    const qualVar = DOM.scoreGroupVar.value;
+
+    const groups = {};
+    trainRaw.forEach((row, i) => {
+        const g = qualVar && row[qualVar] ? String(row[qualVar]) : 'Training';
+        if (!groups[g]) groups[g] = { x: [], y: [], z: [], labels: [] };
+        groups[g].x.push(scores[i][dimX]);
+        groups[g].y.push(scores[i][dimY]);
+        if (is3D) {
+            const dimZ = parseInt(document.getElementById('scoreDimZ').value) - 1;
+            groups[g].z.push(scores[i][dimZ]);
+        }
+        groups[g].labels.push(trainLabels[i]);
+    });
+
+    const traces = [];
+    Object.keys(groups).forEach(gName => {
+        const g = groups[gName];
+        if (is3D) {
+            traces.push({ x: g.x, y: g.y, z: g.z, mode: showLabels ? 'markers+text' : 'markers',
+                          text: g.labels, name: gName, type: 'scatter3d', marker: { size: 5 } });
+        } else {
+            traces.push({ x: g.x, y: g.y, mode: showLabels ? 'markers+text' : 'markers',
+                          text: g.labels, name: gName, type: 'scatter', marker: { size: 8 } });
+            if (showHull && g.x.length >= 3) {
+                const hull = getConvexHull(g.x, g.y);
+                traces.push({ x: hull.map(p => p.x), y: hull.map(p => p.y), mode: 'lines',
+                              fill: 'toself', fillcolor: 'rgba(2,132,199,0.08)',
+                              line: { dash: 'dot', width: 1 }, showlegend: false });
+            }
+        }
+    });
+
+    if (scoresTest && scoresTest.length > 0) {
+        const tX = scoresTest.map(r => r[dimX]);
+        const tY = scoresTest.map(r => r[dimY]);
+        if (is3D) {
+            const dimZ = parseInt(document.getElementById('scoreDimZ').value) - 1;
+            traces.push({ x: tX, y: tY, z: scoresTest.map(r => r[dimZ]),
+                          mode: showLabels ? 'markers+text' : 'markers', text: testLabels,
+                          name: 'Test', type: 'scatter3d',
+                          marker: { size: 6, color: '#f59e0b', symbol: 'diamond' } });
+        } else {
+            traces.push({ x: tX, y: tY, mode: showLabels ? 'markers+text' : 'markers',
+                          text: testLabels, name: 'Test', type: 'scatter',
+                          marker: { size: 9, color: '#f59e0b', symbol: 'diamond',
+                                    line: { color: '#b45309', width: 1 } } });
+        }
+    }
+
+    if (!is3D && showT2) {
+        const N = scores.length;
+        const K = 2;
+        if (N - K > 0) {
+            const F = fQuantile(0.95, K, N - K);
+            const eigX = state.processedData.fullEigenvalues[dimX];
+            const eigY = state.processedData.fullEigenvalues[dimY];
+            const rx = Math.sqrt(eigX * (K * (N - 1) * (N + 1)) / (N * (N - K)) * F);
+            const ry = Math.sqrt(eigY * (K * (N - 1) * (N + 1)) / (N * (N - K)) * F);
+            const theta = Array.from({ length: 100 }, (_, i) => i * 2 * Math.PI / 99);
+            traces.push({
+                x: theta.map(t => rx * Math.cos(t)),
+                y: theta.map(t => ry * Math.sin(t)),
+                mode: 'lines', line: { color: '#94a3b8', dash: 'dash' },
+                name: 'T² 95% ellipse'
+            });
+        }
+    }
+
+    const layout = is3D ? {
+        margin: { t: 30, b: 10, l: 10, r: 10 },
+        scene: {
+            xaxis: { title: `PC${dimX+1}` }, yaxis: { title: `PC${dimY+1}` },
+            zaxis: { title: `PC${parseInt(document.getElementById('scoreDimZ').value)}` }
+        }
+    } : {
+        margin: { t: 40, b: 40, l: 50, r: 20 },
+        xaxis: { title: `PC${dimX+1} (${state.processedData.varExplained[dimX].toFixed(1)}%)`, zeroline: true },
+        yaxis: { title: `PC${dimY+1} (${state.processedData.varExplained[dimY].toFixed(1)}%)`, zeroline: true },
+        showlegend: true
+    };
+
+    Plotly.newPlot('scorePlotDiv', traces, layout, { responsive: true });
+}
+
+function toggle3DScoreMode() {
+    const is3D = document.getElementById('chk3DScore').checked;
+    document.getElementById('scoreDimZContainer').classList.toggle('hidden', !is3D);
+    updateScorePlot();
+}
+
+function getConvexHull(x, y) {
+    const pts = x.map((xi, i) => ({ x: xi, y: y[i] })).sort((a, b) => a.x === b.x ? a.y - b.y : a.x - b.x);
+    const cross = (o, a, b) => (a.x - o.x)*(b.y - o.y) - (a.y - o.y)*(b.x - o.x);
+    const lower = [];
+    for (const p of pts) {
+        while (lower.length >= 2 && cross(lower[lower.length-2], lower[lower.length-1], p) <= 0) lower.pop();
+        lower.push(p);
+    }
+    const upper = [];
+    for (let i = pts.length - 1; i >= 0; i--) {
+        const p = pts[i];
+        while (upper.length >= 2 && cross(upper[upper.length-2], upper[upper.length-1], p) <= 0) upper.pop();
+        upper.push(p);
+    }
+    upper.pop(); lower.pop();
+    return lower.concat(upper).concat([lower[0]]);
+}
+
+/* ================================================================
+   LOADINGS
+   ================================================================ */
+function updateLoadingPlot() {
+    if (!state.processedData) return;
+    const { loadings, quantCols } = state.processedData;
+    const dx = parseInt(document.getElementById('loadingDimX').value) - 1;
+    const dy = parseInt(document.getElementById('loadingDimY').value) - 1;
+    const xV = loadings.map(r => r[dx]);
+    const yV = loadings.map(r => r[dy]);
+    const trace = { x: xV, y: yV, mode: 'markers+text', text: quantCols,
+                    textposition: 'top center', type: 'scatter',
+                    marker: { size: 10, color: '#e11d48' } };
+    const ann = quantCols.map((_, i) => ({
+        x: xV[i], y: yV[i], ax: 0, ay: 0, xref: 'x', yref: 'y', axref: 'x', ayref: 'y',
+        showarrow: true, arrowhead: 2, arrowcolor: '#e11d48', arrowwidth: 1.5
+    }));
+    Plotly.newPlot('loadingScatterDiv', [trace], {
+        margin: { t: 20, b: 40, l: 50, r: 20 },
+        xaxis: { title: `PC${dx+1}`, zeroline: true },
+        yaxis: { title: `PC${dy+1}`, zeroline: true },
+        annotations: ann
+    }, { responsive: true });
+}
+
+function updateLoadingBarPlot() {
+    if (!state.processedData) return;
+    const { loadings, quantCols } = state.processedData;
+    const c = parseInt(document.getElementById('loadingBarComp').value) - 1;
+    const vals = loadings.map(r => r[c]);
+    Plotly.newPlot('loadingBarDiv', [{
+        x: quantCols, y: vals, type: 'bar',
+        marker: { color: vals.map(v => v >= 0 ? '#0284c7' : '#f43f5e') }
+    }], { margin: { t: 20, b: 60, l: 50, r: 20 }, yaxis: { title: `PC${c+1}` } }, { responsive: true });
+}
+
+/* ================================================================
+   BIPLOT & CORR CIRCLE
+   ================================================================ */
+function renderBiplot() {
+    if (!state.processedData) return;
+    const { scores, scoresTest, loadings, quantCols, trainLabels, testLabels } = state.processedData;
+    const t1 = { x: scores.map(r => r[0]), y: scores.map(r => r[1]), mode: 'markers',
+                 text: trainLabels, name: 'Training', type: 'scatter',
+                 marker: { size: 6, color: '#0284c7', opacity: 0.7 } };
+    const maxS = Math.max(...scores.map(r => Math.max(Math.abs(r[0]), Math.abs(r[1]))));
+    const maxL = Math.max(...loadings.map(r => Math.max(Math.abs(r[0]), Math.abs(r[1]))));
+    const sf = (maxS / Math.max(maxL, 1e-12)) * 0.8;
+    const t2 = { x: loadings.map(r => r[0]*sf), y: loadings.map(r => r[1]*sf),
+                 mode: 'markers+text', text: quantCols, textposition: 'top right',
+                 name: 'Variables', type: 'scatter', marker: { size: 8, color: '#e11d48' } };
+    const traces = [t1, t2];
+    if (scoresTest && scoresTest.length > 0) {
+        traces.push({ x: scoresTest.map(r => r[0]), y: scoresTest.map(r => r[1]),
+                      mode: 'markers', text: testLabels, name: 'Test', type: 'scatter',
+                      marker: { size: 7, color: '#f59e0b', symbol: 'diamond' } });
+    }
+    Plotly.newPlot('biplotDiv', traces, {
+        margin: { t: 40, b: 40, l: 50, r: 20 },
+        xaxis: { title: 'PC1', zeroline: true }, yaxis: { title: 'PC2', zeroline: true },
+        showlegend: true
+    }, { responsive: true });
+}
+
+function renderCorrelationCircle() {
+    if (!state.processedData) return;
+    const pd = state.processedData;
+    const { loadings, quantCols, eigenvalues, varExplained } = pd;
+
+    const selX = document.getElementById('corrDimX');
+    const selY = document.getElementById('corrDimY');
+    const n1 = (parseInt(selX.value) || 1) - 1;
+    const n2 = (parseInt(selY.value) || 2) - 1;
+    const showNames  = document.getElementById('chkCorrRnames').checked;
+    const showArrows = document.getElementById('chkCorrArrows').checked;
+
+    const sDevs = eigenvalues.map(e => Math.sqrt(Math.max(e, 0)));
+    const T = loadings.map(row => row.map((v, k) => v * sDevs[k]));
+
+    const th = Array.from({ length: 300 }, (_, i) => i * 2 * Math.PI / 299);
+    const circle = {
+        x: th.map(t => Math.cos(t)),
+        y: th.map(t => Math.sin(t)),
+        mode: 'lines',
+        line: { color: 'grey', width: 1 },
+        name: 'r = 1',
+        hoverinfo: 'none',
+        type: 'scatter',
+        showlegend: false
+    };
+
+    let xlim = [-1.01, 1.01], ylim = [-1.01, 1.01];
+    if (!DOM.chkCenter.checked || !DOM.chkScale.checked) {
+        const xs = T.map(r => r[n1]);
+        const ys = T.map(r => r[n2]);
+        xlim = [Math.min(-1.01, ...xs.map(x => x - 0.01)),
+                Math.max( 1.01, ...xs.map(x => x + 0.01))];
+        ylim = [Math.min(-1.01, ...ys.map(y => y - 0.01)),
+                Math.max( 1.01, ...ys.map(y => y + 0.01))];
+    }
+
+    const labels = showNames ? quantCols : quantCols.map((_, i) => String(i + 1));
+    const textSize = Math.max(9, 12 - Math.log10(quantCols.length) * 3);
+
+    const varsTrace = {
+        x: T.map(r => r[n1]),
+        y: T.map(r => r[n2]),
+        mode: 'markers+text',
+        text: labels,
+        textposition: 'top center',
+        textfont: { size: textSize, color: 'black' },
+        type: 'scatter',
+        marker: { size: 6, color: 'black' },
+        name: 'Variables',
+        hovertext: quantCols,
+        hoverinfo: 'text',
+        showlegend: false
+    };
+
+    const centerMark = {
+        x: [0], y: [0],
+        mode: 'text',
+        text: ['+'],
+        textfont: { size: 20, color: 'red' },
+        showlegend: false,
+        hoverinfo: 'none',
+        type: 'scatter'
+    };
+
+    const traces = [circle, varsTrace, centerMark];
+
+    const v1   = varExplained[n1] !== undefined ? varExplained[n1].toFixed(1) : '0.0';
+    const v2   = varExplained[n2] !== undefined ? varExplained[n2].toFixed(1) : '0.0';
+    const vTot = ((varExplained[n1] || 0) + (varExplained[n2] || 0)).toFixed(1);
+
+    const layout = {
+        margin: { t: 55, b: 60, l: 65, r: 20 },
+        title: {
+            text: `Correlation Plot (${vTot}% of total variance)`,
+            font: { size: 13, color: '#111827' },
+            x: 0.5, xanchor: 'center'
+        },
+        xaxis: {
+            title: `Component ${n1 + 1} (${v1}% of variance)`,
+            range: xlim,
+            zeroline: true,
+            zerolinecolor: '#9ca3af',
+            zerolinewidth: 1,
+            showgrid: true,
+            gridcolor: '#e5e7eb',
+            scaleanchor: 'y',
+            scaleratio: 1
+        },
+        yaxis: {
+            title: `Component ${n2 + 1} (${v2}% of variance)`,
+            range: ylim,
+            zeroline: true,
+            zerolinecolor: '#9ca3af',
+            zerolinewidth: 1,
+            showgrid: true,
+            gridcolor: '#e5e7eb'
+        },
+        showlegend: false
+    };
+
+    if (showArrows) {
+        layout.annotations = T.map(r => ({
+            x: r[n1], y: r[n2],
+            ax: 0, ay: 0,
+            xref: 'x', yref: 'y',
+            axref: 'x', ayref: 'y',
+            showarrow: true,
+            arrowhead: 2,
+            arrowcolor: 'red',
+            arrowwidth: 1,
+            arrowside: 'end'
+        }));
+    }
+
+    Plotly.newPlot('corrCircleDiv', traces, layout, { responsive: true });
+}
+
+/* ================================================================
+   DIAGNOSTICS
+   ================================================================ */
+function pickDiagK() {
+    const pd = state.processedData;
+    if (!pd) return 1;
+    const hardMax = Math.max(1, Math.min(pd.totalNumComponents, pd.X_train_proc.length - 1, pd.effectiveRank));
+    const mode = DOM.diagKMode.value;
+    if (mode === 'model')  return Math.min(pd.maxK, hardMax);
+    if (mode === 'manual') {
+        const v = parseInt(DOM.diagKManual.value) || 1;
+        return Math.max(1, Math.min(v, hardMax));
+    }
+    const target = mode === 'auto95' ? 95 : 90;
+    const cum = pd.fullVarCum;
+    for (let i = 0; i < cum.length && i < hardMax; i++) if (cum[i] >= target) return i + 1;
+    return hardMax;
+}
+
+function t2LimitF(N, K, alpha) {
+    if (K >= N) return Infinity;
+    const F = fQuantile(alpha, K, N - K);
+    return (K * (N - 1) * (N + 1)) / (N * (N - K)) * F;
+}
+
+function t2LimitChi2(N, K, alpha) {
+    const z = normQuantile(alpha);
+    return K * Math.pow(1 + z * Math.sqrt(2 / (9 * K)), 3) * 0.5 + 0.5 * K;
+}
+
+function qLimitJM(fullEigenvalues, K, alpha) {
+    const P = fullEigenvalues.length;
+    if (K >= P) return Infinity;
+    let t1 = 0, t2 = 0, t3 = 0;
+    for (let j = K; j < P; j++) {
+        const l = fullEigenvalues[j];
+        t1 += l; t2 += l * l; t3 += l * l * l;
+    }
+    if (t1 <= 1e-15) return Infinity;
+    const h0 = 1 - (2 * t1 * t3) / (3 * t2 * t2);
+    const z  = normQuantile(alpha);
+    const inner = 1 + (z * Math.sqrt(2 * t2) * h0 * h0) / t1
+                    + (t2 * h0 * (h0 - 1)) / (t1 * t1);
+    if (inner <= 0) return Infinity;
+    return t1 * Math.pow(inner, 1 / h0);
+}
+
+function computeDiag(pd, K, t2Method) {
+    const N = pd.X_train_proc.length;
+    const eigK = pd.fullEigenvalues.slice(0, K);
+    const Vk = pd.fullEigenvectors.map(r => r.slice(0, K));
+    const alpha = parseFloat(DOM.diagAlpha.value);
+
+    const t2Lim   = t2Method === 'f' ? t2LimitF(N, K, alpha)   : t2LimitChi2(N, K, alpha);
+    const qLim    = qLimitJM(pd.fullEigenvalues, K, alpha);
+    const t2Lim95 = t2Method === 'f' ? t2LimitF(N, K, 0.95) : t2LimitChi2(N, K, 0.95);
+    const t2Lim99 = t2Method === 'f' ? t2LimitF(N, K, 0.99) : t2LimitChi2(N, K, 0.99);
+    const qLim95  = qLimitJM(pd.fullEigenvalues, K, 0.95);
+    const qLim99  = qLimitJM(pd.fullEigenvalues, K, 0.99);
+
+    function diagFor(X_proc, scoresFull, labels, setTag) {
+        const rows = [];
+        for (let i = 0; i < X_proc.length; i++) {
+            const t_k = scoresFull[i].slice(0, K);
+            let t2 = 0;
+            for (let k = 0; k < K; k++) {
+                if (eigK[k] > 1e-12) t2 += (t_k[k] * t_k[k]) / eigK[k];
+            }
+            let q = 0;
+            for (let j = 0; j < X_proc[i].length; j++) {
+                let recon = 0;
+                for (let k = 0; k < K; k++) recon += t_k[k] * Vk[j][k];
+                const e = X_proc[i][j] - recon;
+                q += e * e;
+            }
+            rows.push({ idx: i, label: labels[i], t2, q, set: setTag });
+        }
+        return rows;
+    }
+
+    const trainRows = diagFor(pd.X_train_proc, pd.fullScoresTrain, pd.trainLabels, 'Train');
+    const testRows = pd.X_test_proc && pd.X_test_proc.length > 0
+        ? diagFor(pd.X_test_proc, pd.fullScoresTest, pd.testLabels, 'Test')
+        : [];
+
+    return { trainRows, testRows, t2Lim, qLim, t2Lim95, t2Lim99, qLim95, qLim99, K, alpha };
+}
+
+function renderDiagnostics() {
+    if (!state.processedData) return;
+    const pd = state.processedData;
+    const K = pickDiagK();
+    const t2Method = DOM.diagT2Method.value;
+    const diag = computeDiag(pd, K, t2Method);
+
+    const Ntr = pd.X_train_proc.length;
+    const t2Lim05  = t2Method === 'f' ? t2LimitF(Ntr, K, 0.95)  : t2LimitChi2(Ntr, K, 0.95);
+    const t2Lim01  = t2Method === 'f' ? t2LimitF(Ntr, K, 0.99)  : t2LimitChi2(Ntr, K, 0.99);
+    const t2Lim001 = t2Method === 'f' ? t2LimitF(Ntr, K, 0.999) : t2LimitChi2(Ntr, K, 0.999);
+    const qLim05   = qLimitJM(pd.fullEigenvalues, K, 0.95);
+    const qLim01   = qLimitJM(pd.fullEigenvalues, K, 0.99);
+    const qLim001  = qLimitJM(pd.fullEigenvalues, K, 0.999);
+
+    const plotType = document.getElementById('diagPlotType').value;
+    const showInfluence = (plotType === 'influence' || plotType === 'both');
+    const showT2Q       = (plotType === 't2andq'   || plotType === 'both');
+
+    document.getElementById('influencePlotPanel').classList.toggle('hidden', !showInfluence);
+    document.getElementById('t2qSamplePanel').classList.toggle('hidden', !showT2Q);
+    document.getElementById('varPerVarPanel').classList.toggle('hidden', showT2Q && showInfluence);
+
+    if (showInfluence) {
+        const isOutlier = r => (isFinite(t2Lim05) && r.t2 > t2Lim05) || (isFinite(qLim05) && r.q > qLim05);
+
+        const allT2vals = [...diag.trainRows, ...diag.testRows].map(r => r.t2).filter(isFinite);
+        const allQvals  = [...diag.trainRows, ...diag.testRows].map(r => r.q).filter(isFinite);
+        const t2Cand = [t2Lim05, t2Lim01, t2Lim001, ...allT2vals].filter(isFinite);
+        const qCand  = [qLim05,  qLim01,  qLim001,  ...allQvals ].filter(isFinite);
+        const t2Max  = Math.max(1, ...t2Cand) * 1.10;
+        const qMax   = Math.max(1, ...qCand ) * 1.10;
+
+        const infTraces = [{
+            x: diag.trainRows.map(r => r.t2),
+            y: diag.trainRows.map(r => r.q),
+            text: diag.trainRows.map(r => isOutlier(r) ? r.label : ''),
+            mode: 'markers+text',
+            textposition: 'top center',
+            textfont: { size: 10, color: '#111827' },
+            name: 'Training',
+            type: 'scatter',
+            marker: { size: 8, color: '#ffffff', symbol: 'circle', line: { color: '#000000', width: 1.2 } },
+            hovertemplate: '%{text}<br>T² = %{x:.3f}<br>Q = %{y:.4g}<extra></extra>'
+        }];
+
+        if (diag.testRows.length > 0) {
+            infTraces.push({
+                x: diag.testRows.map(r => r.t2),
+                y: diag.testRows.map(r => r.q),
+                text: diag.testRows.map(r => r.label),
+                mode: 'markers+text',
+                textposition: 'top center',
+                textfont: { size: 10, color: '#7c3aed' },
+                name: 'Test (projected)',
+                type: 'scatter',
+                marker: { size: 9, color: '#ffffff', symbol: 'diamond', line: { color: '#7c3aed', width: 1.4 } }
+            });
+        }
+
+        const red = { color: 'red' };
+        const infShapes = [];
+        if (isFinite(t2Lim05))  infShapes.push({ type: 'line', x0: t2Lim05,  x1: t2Lim05,  y0: 0, y1: qMax, line: { ...red } });
+        if (isFinite(t2Lim01))  infShapes.push({ type: 'line', x0: t2Lim01,  x1: t2Lim01,  y0: 0, y1: qMax, line: { ...red, dash: 'dash' } });
+        if (isFinite(t2Lim001)) infShapes.push({ type: 'line', x0: t2Lim001, x1: t2Lim001, y0: 0, y1: qMax, line: { ...red, dash: 'dot' } });
+        if (isFinite(qLim05))   infShapes.push({ type: 'line', x0: 0, x1: t2Max, y0: qLim05,  y1: qLim05,  line: { ...red } });
+        if (isFinite(qLim01))   infShapes.push({ type: 'line', x0: 0, x1: t2Max, y0: qLim01,  y1: qLim01,  line: { ...red, dash: 'dash' } });
+        if (isFinite(qLim001))  infShapes.push({ type: 'line', x0: 0, x1: t2Max, y0: qLim001, y1: qLim001, line: { ...red, dash: 'dot' } });
+
+        Plotly.newPlot('influencePlotDiv', infTraces, {
+            margin: { t: 55, b: 75, l: 65, r: 25 },
+            title: {
+                text: `Number of components: ${K}`,
+                font: { size: 15, color: '#111827' },
+                x: 0.5, xanchor: 'center'
+            },
+            xaxis: { title: 'T² Hotelling Index', range: [0, t2Max], zeroline: false },
+            yaxis: { title: 'Q Index', range: [0, qMax] },
+            showlegend: true,
+            legend: { orientation: 'h', y: -0.18, x: 0.5, xanchor: 'center' },
+            shapes: infShapes,
+            annotations: [{
+                x: 0.5, y: -0.32, xref: 'paper', yref: 'paper',
+                text: 'Lines show critical values (solid: p=0.05; dashed: p=0.01; dotted: p=0.001) — Outliers coded according to their row number',
+                showarrow: false, font: { size: 10, color: '#374151' },
+                xanchor: 'center'
+            }]
+        }, { responsive: true });
+    }
+
+    if (showT2Q) {
+        const container = document.getElementById('t2qSamplePlotDiv');
+        container.innerHTML =
+            '<div id="t2qQplot" style="height:48%"></div>' +
+            '<div id="t2qTplot" style="height:48%"></div>';
+
+        const rowsAll = [...diag.trainRows, ...diag.testRows];
+        const n = rowsAll.length;
+        const x = rowsAll.map((_, i) => i + 1);
+        const Qvals = rowsAll.map(r => r.q);
+        const Tvals = rowsAll.map(r => r.t2);
+
+        const maxQ = Math.max(1, ...Qvals.filter(isFinite), isFinite(qLim001) ? qLim001 : 0) * 1.10;
+        const maxT = Math.max(1, ...Tvals.filter(isFinite), isFinite(t2Lim001) ? t2Lim001 : 0) * 1.10;
+
+        const qShapes = [
+            isFinite(qLim05)  && { type: 'line', x0: 0.5, x1: n + 0.5, y0: qLim05,  y1: qLim05,  line: { color: 'red' } },
+            isFinite(qLim01)  && { type: 'line', x0: 0.5, x1: n + 0.5, y0: qLim01,  y1: qLim01,  line: { color: 'red', dash: 'dash' } },
+            isFinite(qLim001) && { type: 'line', x0: 0.5, x1: n + 0.5, y0: qLim001, y1: qLim001, line: { color: 'red', dash: 'dot' } }
+        ].filter(Boolean);
+
+        const tShapes = [
+            isFinite(t2Lim05)  && { type: 'line', x0: 0.5, x1: n + 0.5, y0: t2Lim05,  y1: t2Lim05,  line: { color: 'red' } },
+            isFinite(t2Lim01)  && { type: 'line', x0: 0.5, x1: n + 0.5, y0: t2Lim01,  y1: t2Lim01,  line: { color: 'red', dash: 'dash' } },
+            isFinite(t2Lim001) && { type: 'line', x0: 0.5, x1: n + 0.5, y0: t2Lim001, y1: t2Lim001, line: { color: 'red', dash: 'dot' } }
+        ].filter(Boolean);
+
+        Plotly.newPlot('t2qQplot', [{
+            x, y: Qvals, mode: 'markers', type: 'scatter',
+            name: 'Q', marker: { color: 'black', size: 6 }
+        }], {
+            margin: { t: 30, b: 40, l: 60, r: 20 },
+            title: { text: 'Q Index', font: { size: 13 }, x: 0.5, xanchor: 'center' },
+            xaxis: { title: 'Sample number' },
+            yaxis: { title: 'Q', range: [0, maxQ] },
+            shapes: qShapes
+        }, { responsive: true });
+
+        Plotly.newPlot('t2qTplot', [{
+            x, y: Tvals, mode: 'markers', type: 'scatter',
+            name: 'T²', marker: { color: 'black', size: 6 }
+        }], {
+            margin: { t: 30, b: 40, l: 60, r: 20 },
+            title: { text: 'T² Hotelling', font: { size: 13 }, x: 0.5, xanchor: 'center' },
+            xaxis: { title: 'Sample number' },
+            yaxis: { title: 'T²', range: [0, maxT] },
+            shapes: tShapes
+        }, { responsive: true });
+    }
+
+    if (!showT2Q) {
+        const nVar = pd.quantCols.length;
+        const Kfit = pd.maxK;
+        const varPerVar = [];
+        for (let j = 0; j < nVar; j++) {
+            let sse = 0, sst = 0;
+            for (let i = 0; i < pd.X_train_proc.length; i++) {
+                let xhat = 0;
+                for (let k = 0; k < Kfit; k++) xhat += pd.scores[i][k] * pd.loadings[j][k];
+                const e = pd.X_train_proc[i][j] - xhat;
+                sse += e * e;
+                sst += pd.X_train_proc[i][j] * pd.X_train_proc[i][j];
+            }
+            const val = (sst > 0) ? (1 - sse / sst) * 100 : 0;
+            varPerVar.push(Math.max(0, Math.min(100, val)));
+        }
+        Plotly.newPlot('varPerVarDiv', [{
+            x: pd.quantCols, y: varPerVar, type: 'bar', marker: { color: '#10b981' }
+        }], {
+            margin: { t: 20, b: 60, l: 50, r: 20 },
+            yaxis: { title: 'Variance explained (%)', range: [0, 105] }
+        }, { responsive: true });
+    }
+
+    const nTrainOut  = diag.trainRows.filter(r => isFinite(diag.t2Lim) && r.t2 > diag.t2Lim).length;
+    const nTrainQ    = diag.trainRows.filter(r => isFinite(diag.qLim)  && r.q  > diag.qLim ).length;
+    const nTrainBoth = diag.trainRows.filter(r => isFinite(diag.t2Lim) && isFinite(diag.qLim) && r.t2 > diag.t2Lim && r.q > diag.qLim).length;
+    const nTestOut   = diag.testRows.filter(r => isFinite(diag.t2Lim) && r.t2 > diag.t2Lim).length;
+    const nTestQ     = diag.testRows.filter(r => isFinite(diag.qLim)  && r.q  > diag.qLim ).length;
+    const nTestBoth  = diag.testRows.filter(r => isFinite(diag.t2Lim) && isFinite(diag.qLim) && r.t2 > diag.t2Lim && r.q > diag.qLim).length;
+
+    const alphaPct = (diag.alpha * 100).toFixed(0);
+    const methodLabel = t2Method === 'f'
+        ? `F(${K}, ${pd.X_train_proc.length - K}) — rigorous`
+        : `χ² approximation`;
+    const t2LimStr = isFinite(diag.t2Lim) ? diag.t2Lim.toFixed(3) : 'N/A (degenerate — K ≥ N)';
+    const qLimStr  = isFinite(diag.qLim)  ? diag.qLim.toFixed(5)  : 'N/A (no residual variance — K ≥ effective rank)';
+
+    DOM.diagSummary.innerHTML = `
+        <p><strong>Number of components used:</strong> K = ${K} ${K === pd.maxK ? '(= model)' : '(custom for diagnostics)'} &nbsp;<span class="text-slate-400">[effective rank = ${pd.effectiveRank}, N = ${pd.X_train_proc.length}, P = ${pd.totalNumComponents}${pd.wideMode ? ', wide mode' : ''}]</span></p>
+        <p><strong>Confidence level α:</strong> ${alphaPct}%</p>
+        <p><strong>T² limit:</strong> ${t2LimStr} &nbsp;<span class="text-slate-400 italic">(${methodLabel})</span></p>
+        <p><strong>Q limit:</strong> ${qLimStr} &nbsp;<span class="text-slate-400 italic">(Jackson–Mudholkar)</span></p>
+        <p><strong>Training set:</strong> N = ${diag.trainRows.length} —
+           T² exceedances: <span class="font-semibold text-amber-700">${nTrainOut}</span>,
+           Q exceedances: <span class="font-semibold text-amber-700">${nTrainQ}</span>,
+           both (strong outliers): <span class="font-semibold text-rose-700">${nTrainBoth}</span></p>
+        ${diag.testRows.length > 0 ? `<p><strong>Test set:</strong> N = ${diag.testRows.length} —
+           T² exceedances: <span class="font-semibold text-amber-700">${nTestOut}</span>,
+           Q exceedances: <span class="font-semibold text-amber-700">${nTestQ}</span>,
+           both: <span class="font-semibold text-rose-700">${nTestBoth}</span></p>` : ''}
+        <p class="text-[11px] text-slate-500 italic">T² = distance within the model; Q = distance to the model (residual).
+        High T² = extreme but well-modelled sample. High Q = poorly modelled sample. High both = strong outlier.</p>
+    `;
+
+    renderDiagTable([...diag.trainRows, ...diag.testRows], diag.t2Lim, diag.qLim);
+}
+
+function renderDiagTable(rows, t2Lim, qLim) {
+    const tb = DOM.diagTableBody;
+    tb.innerHTML = '';
+    rows.forEach(r => {
+        const t2Flag = isFinite(t2Lim) && r.t2 > t2Lim;
+        const qFlag  = isFinite(qLim)  && qLim > 0 && r.q > qLim;
+        const t2Badge = t2Flag
+            ? '<span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-semibold">HIGH</span>'
+            : '<span class="text-slate-300">—</span>';
+        const qBadge = qFlag
+            ? '<span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-semibold">HIGH</span>'
+            : '<span class="text-slate-300">—</span>';
+        const rowBg = (t2Flag && qFlag) ? 'bg-rose-50' : (t2Flag || qFlag) ? 'bg-amber-50/40' : '';
+        tb.innerHTML += `<tr class="${rowBg}">
+            <td class="p-2 text-slate-500">${r.idx+1}</td>
+            <td class="p-2 font-medium">${r.label}</td>
+            <td class="p-2 font-mono">${r.t2.toFixed(3)}</td>
+            <td class="p-2 font-mono">${r.q.toFixed(5)}</td>
+            <td class="p-2">${t2Badge}</td>
+            <td class="p-2">${qBadge}</td>
+            <td class="p-2 text-slate-500">${r.set}</td>
+        </tr>`;
+    });
+}
+
+/* ================================================================
+   IMPUTATION
+   ================================================================ */
+function runMissingDataImputation() {
+    if (!state.rawData || state.rawData.length === 0) return;
+    const status = document.getElementById('imputationStatus');
+    status.textContent = "Imputation in progress...";
+
+    const quantCols = state.quantCols.length > 0
+        ? state.quantCols
+        : state.columns.filter(c => isNumericColumn(c));
+    const N = state.rawData.length;
+    const P = quantCols.length;
+    const K = Math.max(1, Math.min(parseInt(document.getElementById('imputeComps').value) || 2, P, N - 1));
+
+    const X = state.rawData.map(row => quantCols.map(col => toNumericOrNaN(row[col])));
+    let nMissing = 0;
+    X.forEach(r => r.forEach(v => { if (isNaN(v)) nMissing++; }));
+
+    const colMeans = [];
+    for (let j = 0; j < P; j++) {
+        const v = X.map(r => r[j]).filter(x => !isNaN(x));
+        colMeans.push(v.length > 0 ? math.mean(v) : 0);
+    }
+
+    let X_filled = X.map(row => row.map((v, j) => isNaN(v) ? colMeans[j] : v));
+
+    for (let iter = 0; iter < 15; iter++) {
+        const X_c = X_filled.map(r => r.map((v, j) => v - colMeans[j]));
+        const Xm = math.matrix(X_c);
+        const Cov = math.multiply(math.transpose(Xm), Xm).map(v => v / (N - 1));
+        const eig = computeEigen(Cov.toArray());
+        const ord = eig.values.map((_, i) => i).sort((a, b) => eig.values[b] - eig.values[a]);
+        const V = [];
+        for (let r = 0; r < P; r++) V.push(ord.map(i => eig.vectors[r][i]));
+        const Vk = V.map(r => r.slice(0, K));
+        const Sc = math.multiply(X_c, Vk);
+        const Xr = math.multiply(Sc, math.transpose(Vk));
+        for (let i = 0; i < N; i++) {
+            for (let j = 0; j < P; j++) {
+                if (isNaN(X[i][j])) X_filled[i][j] = Xr[i][j] + colMeans[j];
+            }
+        }
+    }
+
+    state.imputedData = { X_filled, quantCols };
+    renderImputedTable(X_filled, quantCols);
+    status.textContent = `Imputation completed (${nMissing} values reconstructed).`;
+    document.getElementById('btnDownloadImputed').classList.remove('hidden');
+    document.getElementById('btnDownloadImputed').onclick = exportImputedExcel;
+}
+
+function renderImputedTable(X, cols) {
+    const th = document.getElementById('imputedTableHeader');
+    const tb = document.getElementById('imputedTableBody');
+    th.innerHTML = '<th class="p-2">Sample</th>';
+    cols.forEach(c => th.innerHTML += `<th class="p-2">${c}</th>`);
+    tb.innerHTML = '';
+    X.forEach((row, i) => {
+        let tr = `<tr class="hover:bg-slate-50"><td class="p-2 font-medium">S${i+1}</td>`;
+        row.forEach(v => tr += `<td class="p-2">${v.toFixed(3)}</td>`);
+        tr += '</tr>';
+        tb.innerHTML += tr;
+    });
+}
+
+/* ================================================================
+   EXPORTS
+   ================================================================ */
+function exportToExcel() {
+    if (!state.processedData) { alert("Compute PCA first."); return; }
+    const pd = state.processedData;
+    const wb = XLSX.utils.book_new();
+
+    const varData = pd.eigenvalues.map((e, i) => ({
+        Component: `PC${i+1}`, Eigenvalue: e,
+        'Explained Variance (%)': pd.varExplained[i],
+        'Cumulative Variance (%)': pd.varCum[i]
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(varData), "Variance");
+
+    const scoreData = pd.scores.map((r, i) => {
+        const o = { Sample: pd.trainLabels[i] };
+        r.forEach((v, k) => o[`PC${k+1}`] = v);
+        return o;
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(scoreData), "Scores");
+
+    const loadData = pd.loadings.map((r, j) => {
+        const o = { Variable: pd.quantCols[j] };
+        r.forEach((v, k) => o[`PC${k+1}`] = v);
+        return o;
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(loadData), "Loadings");
+
+    const K = pickDiagK();
+    const diag = computeDiag(pd, K, DOM.diagT2Method.value);
+    const diagData = [...diag.trainRows, ...diag.testRows].map(r => ({
+        Sample: r.label, Set: r.set, T2: r.t2, Q: r.q,
+        'T2 > lim': isFinite(diag.t2Lim) && r.t2 > diag.t2Lim,
+        'Q > lim' : isFinite(diag.qLim)  && r.q  > diag.qLim
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(diagData), "Diagnostics");
+
+    XLSX.writeFile(wb, "PCA_Master_Lab_Results_v12.xlsx");
+}
+
+function exportImputedExcel() {
+    if (!state.imputedData) return;
+    const wb = XLSX.utils.book_new();
+    const data = state.imputedData.X_filled.map((row, i) => {
+        const o = { Sample: `S${i+1}` };
+        row.forEach((v, j) => o[state.imputedData.quantCols[j]] = v);
+        return o;
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "Reconstructed");
+    XLSX.writeFile(wb, "NIPALS_Reconstructed_v12.xlsx");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Statistical Lab — App Portal</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-lg: 0 16px 32px -12px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 14%, rgba(13, 148, 136, 0.08), transparent 40%),
+        radial-gradient(circle at 50% 100%, rgba(124, 58, 237, 0.06), transparent 48%),
+        var(--bg);
+      padding: 48px 24px 64px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 36px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #1d4ed8;
+      background: rgba(37, 99, 235, 0.09);
+      border: 1px solid rgba(37, 99, 235, 0.18);
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.85rem, 3.5vw, 2.5rem);
+      font-weight: 750;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 64ch;
+      font-size: 1.02rem;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px;
+    }
+
+    @media (max-width: 640px) {
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+    }
+
+    .card {
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 230px;
+      gap: 24px;
+      padding: 30px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      text-decoration: none;
+      color: inherit;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.2s ease;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: var(--accent);
+      opacity: 0.85;
+      transition: height 0.2s ease, opacity 0.2s ease;
+    }
+
+    .card:hover,
+    .card:focus-visible {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lg);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      outline: none;
+    }
+
+    .card:hover::before,
+    .card:focus-visible::before {
+      height: 5px;
+      opacity: 1;
+    }
+
+    .card--doe {
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+    }
+
+    .card--regression {
+      --accent: #0d9488;
+      --accent-soft: rgba(13, 148, 136, 0.11);
+    }
+
+    .card--modunivar {
+      --accent: #7c3aed;
+      --accent-soft: rgba(124, 58, 237, 0.1);
+    }
+
+    .card--pca {
+      --accent: #d97706;
+      --accent-soft: rgba(217, 119, 6, 0.11);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .icon-box {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: var(--accent-soft);
+      color: var(--accent);
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .card:hover .icon-box {
+      transform: scale(1.06);
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card h2 {
+      margin: 20px 0 10px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.98rem;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 16px;
+      border-top: 1px solid #f1f5f9;
+      font-size: 0.92rem;
+      font-weight: 650;
+      color: var(--accent);
+    }
+
+    .arrow {
+      display: inline-flex;
+      transition: transform 0.2s ease;
+    }
+
+    .card:hover .arrow,
+    .card:focus-visible .arrow {
+      transform: translateX(4px);
+    }
+
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="eyebrow">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 3v18h18" />
+          <path d="m19 9-5 5-4-4-3 3" />
+        </svg>
+        Interactive applications
+      </div>
+      <h1>My Applications</h1>
+      <p class="subtitle">
+        Choose one of the available modules to launch interactive exploration, simulations, and analysis.
+      </p>
+    </header>
+
+    <main class="grid" aria-label="Application list">
+      <a class="card card--doe" href="doe_10 - 6.html">
+        <div>
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+            </div>
+            <span class="badge">Experimental design</span>
+          </div>
+          <h2>DoE</h2>
+          <p>Planning, structure, and simulation of experimental designs to evaluate factors and effects.</p>
+        </div>
+        <div class="card-footer">
+          <span>Open application</span>
+          <span class="arrow" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="card card--regression" href="regression6.html">
+        <div>
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 20h18" />
+                <path d="M4 17 20 6" />
+                <circle cx="7" cy="14" r="1.5" fill="currentColor" stroke="none" />
+                <circle cx="11" cy="13" r="1.5" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
+                <circle cx="18" cy="8" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <span class="badge">Modeling</span>
+          </div>
+          <h2>Regression</h2>
+          <p>Regression analysis, parameter estimation, residual diagnostics, and prediction.</p>
+        </div>
+        <div class="card-footer">
+          <span>Open application</span>
+          <span class="arrow" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="card card--modunivar" href="modunivar9.html">
+        <div>
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 20h18" />
+                <path d="M4 19c3-13 5-13 8-13s5 0 8 13" />
+                <path d="M12 6v14" stroke-dasharray="2.5 2.5" />
+              </svg>
+            </div>
+            <span class="badge">Univariate analysis</span>
+          </div>
+          <h2>Modunivar</h2>
+          <p>Group comparisons, distributions, and univariate models with diagnostics and visualizations.</p>
+        </div>
+        <div class="card-footer">
+          <span>Open application</span>
+          <span class="arrow" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="card card--pca" href="pca_v12.html">
+        <div>
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="8" />
+                <path d="m12 12 5.5-5.5" />
+                <path d="m12 12-6.5 2" />
+                <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <span class="badge">Multivariate</span>
+          </div>
+          <h2>PCA</h2>
+          <p>Dimensionality reduction, principal components, scores, loadings, and explained variance.</p>
+        </div>
+        <div class="card-footer">
+          <span>Open application</span>
+          <span class="arrow" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+      </a>
+    </main>
+
+    <footer>
+      Local HTML portal · Select a card to open the corresponding tool.
+    </footer>
+  </div>
+</body>
+</html>
