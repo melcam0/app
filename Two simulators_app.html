@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulators - Oral Disintegration & Forced Degradation</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#DF6919',
+                        'primary-hover': '#c85a10',
+                        darkbg: '#121824',
+                        cardbg: '#1b2432',
+                        cardborder: '#2a3649',
+                        boxodt1: '#F9B928',
+                        boxodt2: '#3ECB3E',
+                        boxrdf1: '#7777F9',
+                        boxrdf2: '#E55DBC'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- SheetJS (XLSX) for Excel Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        body {
+            background-color: #121824;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+        
+        /* Custom styled Range Inputs matching Shiny custom primary color */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        
+        input[type=range]:focus {
+            outline: none;
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #2a3649;
+            border-radius: 4px;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #DF6919;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -5px;
+            box-shadow: 0 0 5px rgba(223, 105, 25, 0.5);
+            transition: transform 0.1s ease;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #2a3649;
+            border-radius: 4px;
+        }
+
+        input[type=range]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #DF6919;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121824;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a3649;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #DF6919;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="bg-cardbg border-b border-cardborder sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Title / Brand -->
+                <div class="flex items-center space-x-3">
+                    <div class="bg-primary/20 p-2 rounded-lg text-primary">
+                        <i class="fa-solid fa-flask-vial text-xl"></i>
+                    </div>
+                    <span class="text-xl font-bold tracking-tight text-white">Simulators</span>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="flex space-x-1 md:space-x-2">
+                    <button id="tab-btn-about" onclick="switchTab('about')" class="nav-tab px-3 py-2 sm:px-4 text-sm font-medium rounded-lg transition-colors duration-150 bg-primary text-white">
+                        <i class="fa-solid fa-circle-info mr-1.5"></i>About
+                    </button>
+                    <button id="tab-btn-odt" onclick="switchTab('odt')" class="nav-tab px-3 py-2 sm:px-4 text-sm font-medium rounded-lg text-slate-300 hover:text-white hover:bg-cardborder transition-colors duration-150">
+                        <i class="fa-solid fa-pills mr-1.5"></i>OralDisintTablet
+                    </button>
+                    <button id="tab-btn-rdf" onclick="switchTab('rdf')" class="nav-tab px-3 py-2 sm:px-4 text-sm font-medium rounded-lg text-slate-300 hover:text-white hover:bg-cardborder transition-colors duration-150">
+                        <i class="fa-solid fa-vial-circle-check mr-1.5"></i>ForcDegradReact
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- ================= ABOUT TAB ================= -->
+        <section id="tab-about" class="tab-content space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Card 1: About Simulators -->
+                <div class="bg-cardbg border border-cardborder rounded-xl p-6 shadow-lg">
+                    <div class="flex items-center space-x-3 mb-4 pb-3 border-b border-cardborder">
+                        <i class="fa-solid fa-layer-group text-primary text-lg"></i>
+                        <h2 class="text-lg font-semibold text-white">About Simulators</h2>
+                    </div>
+                    <p class="text-slate-300 mb-3 text-sm leading-relaxed">
+                        This application integrates two separate simulators into a single interface using modern web technologies.
+                    </p>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        Use the navigation bar above to switch between the different applications.
+                    </p>
+                </div>
+
+                <!-- Card 2: How to Use -->
+                <div class="bg-cardbg border border-cardborder rounded-xl p-6 shadow-lg">
+                    <div class="flex items-center space-x-3 mb-4 pb-3 border-b border-cardborder">
+                        <i class="fa-solid fa-compass text-primary text-lg"></i>
+                        <h2 class="text-lg font-semibold text-white">How to Use</h2>
+                    </div>
+                    <p class="text-slate-300 mb-3 text-sm leading-relaxed">
+                        Navigate between the different simulators using the tabs at the top of the page.
+                    </p>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        Each simulator has its own inputs and outputs that operate independently.
+                    </p>
+                </div>
+
+                <!-- Card 3: Features -->
+                <div class="bg-cardbg border border-cardborder rounded-xl p-6 shadow-lg">
+                    <div class="flex items-center space-x-3 mb-4 pb-3 border-b border-cardborder">
+                        <i class="fa-solid fa-chart-line text-primary text-lg"></i>
+                        <h2 class="text-lg font-semibold text-white">Features</h2>
+                    </div>
+                    <p class="text-slate-300 mb-3 text-sm leading-relaxed">
+                        These simulators provide interactive visualizations for complex statistical concepts and response surface models.
+                    </p>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        They are designed to be educational and user-friendly.
+                    </p>
+                </div>
+
+                <!-- Card 4: Contact -->
+                <div class="bg-cardbg border border-cardborder rounded-xl p-6 shadow-lg">
+                    <div class="flex items-center space-x-3 mb-4 pb-3 border-b border-cardborder">
+                        <i class="fa-solid fa-envelope text-primary text-lg"></i>
+                        <h2 class="text-lg font-semibold text-white">Contact</h2>
+                    </div>
+                    <p class="text-slate-300 mb-2 text-sm">For questions or feedback about these simulators, please contact us:</p>
+                    <div class="space-y-1 text-sm font-mono text-slate-300 mt-3 bg-darkbg p-3 rounded-lg border border-cardborder">
+                        <p class="flex items-center"><i class="fa-solid fa-at text-primary w-5"></i> giorgio.marrubini@unipv.it</p>
+                        <p class="flex items-center"><i class="fa-solid fa-at text-primary w-5"></i> camillomelzi@gmail.com</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <footer class="mt-8 pt-4 border-t border-cardborder text-center text-xs text-slate-400">
+                <span>Version 1.1</span>
+            </footer>
+        </section>
+
+
+        <!-- ================= ORAL DISINT TABLET TAB ================= -->
+        <section id="tab-odt" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Sidebar Controls -->
+                <div class="lg:col-span-4 bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg space-y-5">
+                    <h2 class="text-lg font-semibold text-white pb-2 border-b border-cardborder flex items-center justify-between">
+                        <span><i class="fa-solid fa-sliders text-primary mr-2"></i>Parameters</span>
+                        <span class="text-xs text-slate-400 font-normal">OralDisintTablet</span>
+                    </h2>
+
+                    <!-- Factor x1 -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="odt-x1" class="text-slate-300">Binder (%, p/p)</label>
+                            <span id="odt-x1-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">3.5</span>
+                        </div>
+                        <input type="range" id="odt-x1" min="2" max="5" step="0.1" value="3.5" oninput="updateVal('odt-x1')">
+                    </div>
+
+                    <!-- Factor x2 -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="odt-x2" class="text-slate-300">Disintegrant level (%, p/p)</label>
+                            <span id="odt-x2-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">3.5</span>
+                        </div>
+                        <input type="range" id="odt-x2" min="2" max="5" step="0.1" value="3.5" oninput="updateVal('odt-x2')">
+                    </div>
+
+                    <!-- Factor x3 -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="odt-x3" class="text-slate-300">Compaction force (MPa)</label>
+                            <span id="odt-x3-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">15</span>
+                        </div>
+                        <input type="range" id="odt-x3" min="10" max="20" step="1" value="15" oninput="updateVal('odt-x3')">
+                    </div>
+
+                    <!-- Factor x4: Segmented control Binder type -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300 block">Binder type (A, B)</label>
+                        <div class="grid grid-cols-2 gap-2 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button type="button" id="odt-x4-A" onclick="setSelect('odt-x4', 'A')" class="odt-x4-btn py-1.5 text-xs font-semibold rounded-md bg-primary text-white transition-all">A</button>
+                            <button type="button" id="odt-x4-B" onclick="setSelect('odt-x4', 'B')" class="odt-x4-btn py-1.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">B</button>
+                        </div>
+                        <input type="hidden" id="odt-x4" value="A">
+                    </div>
+
+                    <!-- Factor x5: Segmented control Disintegrant type -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-slate-300 block">Disintegrant type (A, B)</label>
+                        <div class="grid grid-cols-2 gap-2 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button type="button" id="odt-x5-A" onclick="setSelect('odt-x5', 'A')" class="odt-x5-btn py-1.5 text-xs font-semibold rounded-md bg-primary text-white transition-all">A</button>
+                            <button type="button" id="odt-x5-B" onclick="setSelect('odt-x5', 'B')" class="odt-x5-btn py-1.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">B</button>
+                        </div>
+                        <input type="hidden" id="odt-x5" value="A">
+                    </div>
+
+                    <!-- Action Button -->
+                    <button onclick="generateODTData()" class="w-full mt-4 bg-primary hover:bg-primary-hover text-white font-semibold py-3 px-4 rounded-xl shadow-lg transition-all duration-150 flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-play"></i>
+                        <span>Generate Data</span>
+                    </button>
+                </div>
+
+                <!-- Main Display Area -->
+                <div class="lg:col-span-8 space-y-6">
+                    <!-- Info Cards: Factors & Responses -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg">
+                            <h3 class="text-md font-semibold text-white pb-2 mb-3 border-b border-cardborder flex items-center">
+                                <i class="fa-solid fa-boxes-packing text-primary mr-2"></i>Factors
+                            </h3>
+                            <div class="text-xs text-slate-300 leading-relaxed max-h-48 overflow-y-auto pr-2 space-y-2">
+                                <p><strong>Disintegrant excipients</strong> in tablets facilitate rapid breakdown and dissolution, ensuring proper drug absorption. Examples include starch and its derivatives, cellulose-based excipients, and superdisintegrants like croscarmellose sodium and crospovidone.</p>
+                                <p><strong>Binder excipients</strong> hold active pharmaceutical ingredients (APIs) and other excipients together, ensuring tablet integrity and strength. Common binders: Microcrystalline Cellulose (MCC), Polyvinylpyrrolidone (PVP), Starch, Gelatin, HPC, HPMC.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg">
+                            <h3 class="text-md font-semibold text-white pb-2 mb-3 border-b border-cardborder flex items-center">
+                                <i class="fa-solid fa-clipboard-question text-primary mr-2"></i>Responses Explanation
+                            </h3>
+                            <div class="text-xs text-slate-300 leading-relaxed max-h-48 overflow-y-auto pr-2 space-y-2">
+                                <p><strong>Hardness:</strong> Ideal hardness range is 40–100 N (immediate release 30–60 N). Ensures strength for handling while permitting disintegration.</p>
+                                <p><strong>Disintegration time:</strong> For Orally Disintegrating Tablets (ODTs), standard specs mandate &lt; 3 minutes (Ph. Eur.) or &lt; 30 seconds (FDA guideline).</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Value Boxes -->
+                    <div class="bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg">
+                        <h3 class="text-md font-semibold text-white mb-4 flex items-center">
+                            <i class="fa-solid fa-square-poll-vertical text-primary mr-2"></i>Current Responses
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Box 1 -->
+                            <div class="bg-boxodt1 text-slate-900 rounded-xl p-4 shadow-md flex items-center justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-900/80 uppercase tracking-wider">Disintegration time (min)</p>
+                                    <p id="odt-res1" class="text-3xl font-bold mt-1 text-slate-900">--</p>
+                                </div>
+                                <div class="text-3xl opacity-80">
+                                    <i class="fa-regular fa-clipboard"></i>
+                                </div>
+                            </div>
+                            <!-- Box 2 -->
+                            <div class="bg-boxodt2 text-slate-900 rounded-xl p-4 shadow-md flex items-center justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-900/80 uppercase tracking-wider">Hardness (N)</p>
+                                    <p id="odt-res2" class="text-3xl font-bold mt-1 text-slate-900">--</p>
+                                </div>
+                                <div class="text-3xl opacity-80">
+                                    <i class="fa-regular fa-clipboard"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data History Table -->
+                    <div class="bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-cardborder">
+                            <h3 class="text-md font-semibold text-white flex items-center">
+                                <i class="fa-solid fa-table text-primary mr-2"></i>Historical Data
+                            </h3>
+                            <button onclick="downloadODTExcel()" class="bg-primary hover:bg-primary-hover text-white text-xs font-semibold py-2 px-3 rounded-lg shadow flex items-center justify-center space-x-1.5 transition-all">
+                                <i class="fa-solid fa-file-excel"></i>
+                                <span>Save to Excel</span>
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table id="odt-table" class="w-full text-xs text-center text-slate-300">
+                                <thead class="bg-darkbg text-slate-400 uppercase font-medium border-b border-cardborder">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Exp</th>
+                                        <th class="py-2.5 px-3">Binder</th>
+                                        <th class="py-2.5 px-3">Disint. level</th>
+                                        <th class="py-2.5 px-3">Comp. force</th>
+                                        <th class="py-2.5 px-3">Binder type</th>
+                                        <th class="py-2.5 px-3">Disint. type</th>
+                                        <th class="py-2.5 px-3 bg-boxodt1/20 text-boxodt1 font-bold">Dis. time</th>
+                                        <th class="py-2.5 px-3 bg-boxodt2/20 text-boxodt2 font-bold">Hardness</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="odt-table-body" class="divide-y divide-cardborder">
+                                    <tr>
+                                        <td colspan="8" class="py-6 text-slate-500 italic">No experiments generated yet. Click "Generate Data".</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ================= FORCED DEGRADATION REACTION TAB ================= -->
+        <section id="tab-rdf" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Sidebar Controls -->
+                <div class="lg:col-span-4 bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg space-y-4">
+                    <h2 class="text-lg font-semibold text-white pb-2 border-b border-cardborder flex items-center justify-between">
+                        <span><i class="fa-solid fa-sliders text-primary mr-2"></i>Parameters</span>
+                        <span class="text-xs text-slate-400 font-normal">Forced Degradation</span>
+                    </h2>
+
+                    <!-- Factor x1 -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="rdf-x1" class="text-slate-300">Reaction Temperature (°C)</label>
+                            <span id="rdf-x1-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">65</span>
+                        </div>
+                        <input type="range" id="rdf-x1" min="30" max="100" step="1" value="65" oninput="updateVal('rdf-x1')">
+                    </div>
+
+                    <!-- Factor x2 -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="rdf-x2" class="text-slate-300">Acid concentration (N)</label>
+                            <span id="rdf-x2-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">3.0</span>
+                        </div>
+                        <input type="range" id="rdf-x2" min="0.1" max="5.9" step="0.1" value="3" oninput="updateVal('rdf-x2')">
+                    </div>
+
+                    <!-- Factor x3 -->
+                    <div class="space-y-1">
+                        <label class="text-xs font-medium text-slate-300 block">Type of acid</label>
+                        <div class="grid grid-cols-2 gap-2 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button type="button" id="rdf-x3-HCl" onclick="setSelect('rdf-x3', 'HCl')" class="rdf-x3-btn py-1 text-xs font-semibold rounded-md bg-primary text-white transition-all">HCl</button>
+                            <button type="button" id="rdf-x3-H2SO4" onclick="setSelect('rdf-x3', 'H2SO4')" class="rdf-x3-btn py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">H2SO4</button>
+                        </div>
+                        <input type="hidden" id="rdf-x3" value="HCl">
+                    </div>
+
+                    <!-- Factor x4 -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="rdf-x4" class="text-slate-300">API concentration (mg/mL)</label>
+                            <span id="rdf-x4-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">10.0</span>
+                        </div>
+                        <input type="range" id="rdf-x4" min="0.1" max="19.9" step="0.1" value="10" oninput="updateVal('rdf-x4')">
+                    </div>
+
+                    <!-- Factor x5 -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="rdf-x5" class="text-slate-300">Reaction time (h)</label>
+                            <span id="rdf-x5-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">12.5</span>
+                        </div>
+                        <input type="range" id="rdf-x5" min="0.25" max="24.75" step="0.1" value="12.5" oninput="updateVal('rdf-x5')">
+                    </div>
+
+                    <!-- Factor x6 -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs font-medium">
+                            <label for="rdf-x6" class="text-slate-300">Reaction volume (mL)</label>
+                            <span id="rdf-x6-val" class="text-primary font-mono bg-darkbg px-2 py-0.5 rounded border border-cardborder">10</span>
+                        </div>
+                        <input type="range" id="rdf-x6" min="5" max="15" step="1" value="10" oninput="updateVal('rdf-x6')">
+                    </div>
+
+                    <!-- Factor x7 -->
+                    <div class="space-y-1">
+                        <label class="text-xs font-medium text-slate-300 block">Heating mode (plate, microwave)</label>
+                        <div class="grid grid-cols-2 gap-2 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button type="button" id="rdf-x7-p" onclick="setSelect('rdf-x7', 'p')" class="rdf-x7-btn py-1 text-xs font-semibold rounded-md bg-primary text-white transition-all">Plate (p)</button>
+                            <button type="button" id="rdf-x7-mw" onclick="setSelect('rdf-x7', 'mw')" class="rdf-x7-btn py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">Microwave (mw)</button>
+                        </div>
+                        <input type="hidden" id="rdf-x7" value="p">
+                    </div>
+
+                    <!-- Factor x8 -->
+                    <div class="space-y-1">
+                        <label class="text-xs font-medium text-slate-300 block">Mechanical stirring</label>
+                        <div class="grid grid-cols-2 gap-2 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button type="button" id="rdf-x8-no" onclick="setSelect('rdf-x8', 'no')" class="rdf-x8-btn py-1 text-xs font-semibold rounded-md bg-primary text-white transition-all">No</button>
+                            <button type="button" id="rdf-x8-yes" onclick="setSelect('rdf-x8', 'yes')" class="rdf-x8-btn py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">Yes</button>
+                        </div>
+                        <input type="hidden" id="rdf-x8" value="no">
+                    </div>
+
+                    <!-- Factor x9 -->
+                    <div class="space-y-1">
+                        <label class="text-xs font-medium text-slate-300 block">Reaction quenching (liquid N2)</label>
+                        <div class="grid grid-cols-2 gap-2 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button type="button" id="rdf-x9-no" onclick="setSelect('rdf-x9', 'no')" class="rdf-x9-btn py-1 text-xs font-semibold rounded-md bg-primary text-white transition-all">No</button>
+                            <button type="button" id="rdf-x9-yes" onclick="setSelect('rdf-x9', 'yes')" class="rdf-x9-btn py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">Yes</button>
+                        </div>
+                        <input type="hidden" id="rdf-x9" value="no">
+                    </div>
+
+                    <!-- Action Button -->
+                    <button onclick="generateRDFData()" class="w-full mt-3 bg-primary hover:bg-primary-hover text-white font-semibold py-2.5 px-4 rounded-xl shadow-lg transition-all duration-150 flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-play"></i>
+                        <span>Generate Data</span>
+                    </button>
+                </div>
+
+                <!-- Main Display Area -->
+                <div class="lg:col-span-8 space-y-6">
+                    <!-- Study Purpose Card -->
+                    <div class="bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg">
+                        <h3 class="text-md font-semibold text-white pb-2 mb-3 border-b border-cardborder flex items-center">
+                            <i class="fa-solid fa-bullseye text-primary mr-2"></i>Study Purpose
+                        </h3>
+                        <div class="text-xs text-slate-300 leading-relaxed space-y-2">
+                            <p>Identify reaction conditions that degrade the API between <strong>5% and 20%</strong> — leaving the API unchanged between <strong>80% and 95%</strong>.</p>
+                            <p class="text-slate-400 bg-darkbg p-3 rounded-lg border border-cardborder font-mono">
+                                • Lowest possible reaction time and temperature.<br>
+                                • No complex workup (no mw, no liquid nitrogen).<br>
+                                • High temperature & high acid conc: low %, Mass Balance &lt; 97%.<br>
+                                • Low temperature & low acid conc: long times, linear degradation, MB constant.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Value Boxes -->
+                    <div class="bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg">
+                        <h3 class="text-md font-semibold text-white mb-4 flex items-center">
+                            <i class="fa-solid fa-square-poll-vertical text-primary mr-2"></i>Current Responses
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Box 1 -->
+                            <div class="bg-boxrdf1 text-white rounded-xl p-4 shadow-md flex items-center justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-white/80 uppercase tracking-wider">Residual API amount (%, w/w)</p>
+                                    <p id="rdf-res1" class="text-3xl font-bold mt-1">--</p>
+                                </div>
+                                <div class="text-3xl opacity-80">
+                                    <i class="fa-regular fa-clipboard"></i>
+                                </div>
+                            </div>
+                            <!-- Box 2 -->
+                            <div class="bg-boxrdf2 text-white rounded-xl p-4 shadow-md flex items-center justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-white/80 uppercase tracking-wider">Mass balance (%, w/w)</p>
+                                    <p id="rdf-res2" class="text-3xl font-bold mt-1">--</p>
+                                </div>
+                                <div class="text-3xl opacity-80">
+                                    <i class="fa-regular fa-clipboard"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data History Table -->
+                    <div class="bg-cardbg border border-cardborder rounded-xl p-5 shadow-lg">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-cardborder">
+                            <h3 class="text-md font-semibold text-white flex items-center">
+                                <i class="fa-solid fa-table text-primary mr-2"></i>Data History
+                            </h3>
+                            <button onclick="downloadRDFExcel()" class="bg-primary hover:bg-primary-hover text-white text-xs font-semibold py-2 px-3 rounded-lg shadow flex items-center justify-center space-x-1.5 transition-all">
+                                <i class="fa-solid fa-file-excel"></i>
+                                <span>Save to Excel</span>
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table id="rdf-table" class="w-full text-xs text-center text-slate-300">
+                                <thead class="bg-darkbg text-slate-400 uppercase font-medium border-b border-cardborder">
+                                    <tr>
+                                        <th class="py-2.5 px-2">Exp</th>
+                                        <th class="py-2.5 px-2">Temp</th>
+                                        <th class="py-2.5 px-2">Acid Conc</th>
+                                        <th class="py-2.5 px-2">Acid</th>
+                                        <th class="py-2.5 px-2">API Conc</th>
+                                        <th class="py-2.5 px-2">Time</th>
+                                        <th class="py-2.5 px-2">Vol</th>
+                                        <th class="py-2.5 px-2">Heat</th>
+                                        <th class="py-2.5 px-2">Stir</th>
+                                        <th class="py-2.5 px-2">Quench</th>
+                                        <th class="py-2.5 px-2 bg-boxrdf1/20 text-boxrdf1 font-bold">API %</th>
+                                        <th class="py-2.5 px-2 bg-boxrdf2/20 text-boxrdf2 font-bold">MB %</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rdf-table-body" class="divide-y divide-cardborder">
+                                    <tr>
+                                        <td colspan="12" class="py-6 text-slate-500 italic">No experiments generated yet. Click "Generate Data".</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* ================= STATE & DATA STORE ================= */
+        let odtHistory = [];
+        let rdfHistory = [];
+
+        /* ================= UTILITY FUNCTIONS ================= */
+        // Box-Muller transformation for normal random distribution (rnorm)
+        function rnorm(mean = 0, sd = 1) {
+            let u1 = Math.random();
+            let u2 = Math.random();
+            while (u1 === 0) u1 = Math.random();
+            let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+            return z0 * sd + mean;
+        }
+
+        // Navigation tab switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-tab').forEach(el => {
+                el.classList.remove('bg-primary', 'text-white');
+                el.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-cardborder');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+            activeBtn.classList.add('bg-primary', 'text-white');
+            activeBtn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-cardborder');
+        }
+
+        // Slider value dynamic display helper
+        function updateVal(id) {
+            const input = document.getElementById(id);
+            const display = document.getElementById(`${id}-val`);
+            if (input && display) {
+                display.innerText = input.value;
+            }
+        }
+
+        // Segmented control button handler
+        function setSelect(inputId, val) {
+            document.getElementById(inputId).value = val;
+            const buttons = document.querySelectorAll(`.${inputId}-btn`);
+            buttons.forEach(btn => {
+                btn.classList.remove('bg-primary', 'text-white');
+                btn.classList.add('text-slate-400', 'hover:text-white');
+            });
+            const activeBtn = document.getElementById(`${inputId}-${val}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-primary', 'text-white');
+                activeBtn.classList.remove('text-slate-400', 'hover:text-white');
+            }
+        }
+
+        /* ================= ODT SIMULATOR LOGIC ================= */
+        function generateODTData() {
+            const x1_raw = parseFloat(document.getElementById('odt-x1').value);
+            const x2_raw = parseFloat(document.getElementById('odt-x2').value);
+            const x3_raw = parseFloat(document.getElementById('odt-x3').value);
+            const x4_raw = document.getElementById('odt-x4').value;
+            const x5_raw = document.getElementById('odt-x5').value;
+
+            // Encodings from R module
+            const x1 = (x1_raw - 3.5) / 1.5;
+            const x2 = (x2_raw - 3.5) / 1.5;
+            const x3 = (x3_raw - 15) / 5;
+            const x4 = (x4_raw === "A") ? -1 : 1;
+            const x5 = (x5_raw === "A") ? -1 : 1;
+
+            // Factor effects for Response 1 (Disintegration time)
+            const x1_effect1 = 0.49 * x1;
+            const x2_effect1 = -3.2 * x2;
+            const x3_effect1 = 1.97 * x3;
+            const x4_effect1 = 0 * x4;
+            const x5_effect1 = 0 * x5;
+
+            const x12_effect1 = 0.05 * x1 * x2;
+            const x13_effect1 = 0.025 * x1 * x3;
+            const x23_effect1 = -0.975 * x2 * x3;
+            const x34_effect1 = 0 * x3 * x4;
+
+            const x11_effect1 = 0.425 * Math.pow(x1, 2);
+            const x22_effect1 = 0.475 * Math.pow(x2, 2);
+            const x33_effect1 = 0.025 * Math.pow(x3, 2);
+
+            // Factor effects for Response 2 (Hardness)
+            const x1_effect2 = 33.2 * x1;
+            const x2_effect2 = 0.5 * x2;
+            const x3_effect2 = 34.25 * x3;
+            const x4_effect2 = 1 * x4;
+            const x5_effect2 = 1 * x5;
+
+            const x12_effect2 = 1 * x1 * x2;
+            const x13_effect2 = 18.5 * x1 * x3;
+            const x23_effect2 = 3 * x2 * x3;
+            const x34_effect2 = 1 * x3 * x4;
+
+            const x11_effect2 = 0.385 * Math.pow(x1, 2);
+            const x22_effect2 = 6.875 * Math.pow(x2, 2);
+            const x33_effect2 = -8.375 * Math.pow(x3, 2);
+
+            // Calculation with normal noise
+            const r1 = 5.625 + x1_effect1 + x2_effect1 + x3_effect1 + x4_effect1 + x5_effect1 +
+                       x12_effect1 + x13_effect1 + x23_effect1 + x34_effect1 +
+                       x11_effect1 + x22_effect1 + x33_effect1 + rnorm(0, 0.6);
+
+            const r2 = 104.625 + x1_effect2 + x2_effect2 + x3_effect2 + x4_effect2 + x5_effect2 +
+                       x12_effect2 + x13_effect2 + x23_effect2 + x34_effect2 +
+                       x11_effect2 + x22_effect2 + x33_effect2 + rnorm(0, 1.5);
+
+            const dis_time = Math.max(0, r1).toFixed(1);
+            const hardness = Math.round(r2);
+
+            // Display current responses
+            document.getElementById('odt-res1').innerText = dis_time;
+            document.getElementById('odt-res2').innerText = hardness;
+
+            // Calculate exp counter
+            const expNum = odtHistory.length > 0 ? Math.max(...odtHistory.map(d => d.Exp)) + 1 : 1;
+
+            const newRow = {
+                Exp: expNum,
+                Binder: x1_raw,
+                Disintegrant_level: x2_raw,
+                Compaction_force: x3_raw,
+                Binder_type: x4_raw,
+                Disintegrant_type: x5_raw,
+                Dis_time: dis_time,
+                Hardness: hardness
+            };
+
+            odtHistory.unshift(newRow); // Newest on top
+            renderODTTable();
+        }
+
+        function renderODTTable() {
+            const tbody = document.getElementById('odt-table-body');
+            if (odtHistory.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-slate-500 italic">No experiments generated yet. Click "Generate Data".</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = odtHistory.map(row => `
+                <tr class="hover:bg-darkbg/50 transition-colors">
+                    <td class="py-2.5 px-3 font-semibold text-slate-200">${row.Exp}</td>
+                    <td class="py-2.5 px-3">${row.Binder}</td>
+                    <td class="py-2.5 px-3">${row.Disintegrant_level}</td>
+                    <td class="py-2.5 px-3">${row.Compaction_force}</td>
+                    <td class="py-2.5 px-3">${row.Binder_type}</td>
+                    <td class="py-2.5 px-3">${row.Disintegrant_type}</td>
+                    <td class="py-2.5 px-3 bg-boxodt1/10 font-bold text-boxodt1">${row.Dis_time}</td>
+                    <td class="py-2.5 px-3 bg-boxodt2/10 font-bold text-boxodt2">${row.Hardness}</td>
+                </tr>
+            `).join('');
+        }
+
+        /* ================= RDF SIMULATOR LOGIC ================= */
+        function generateRDFData() {
+            const x1_raw = parseFloat(document.getElementById('rdf-x1').value);
+            const x2_raw = parseFloat(document.getElementById('rdf-x2').value);
+            const x3_raw = document.getElementById('rdf-x3').value;
+            const x4_raw = parseFloat(document.getElementById('rdf-x4').value);
+            const x5_raw = parseFloat(document.getElementById('rdf-x5').value);
+            const x6_raw = parseFloat(document.getElementById('rdf-x6').value);
+            const x7_raw = document.getElementById('rdf-x7').value;
+            const x8_raw = document.getElementById('rdf-x8').value;
+            const x9_raw = document.getElementById('rdf-x9').value;
+
+            // Factor normalizations
+            const x1 = (x1_raw - 65) / 35;
+            const x2 = (x2_raw - 3) / 2.9;
+            const x3 = (x3_raw === "HCl") ? -1 : 1;
+            const x4 = (x4_raw - 10) / 9.9;
+            const x5 = (x5_raw - 12.5) / 12.25;
+            const x6 = (x6_raw - 10) / 5;
+            const x7 = (x7_raw === "p") ? -1 : 1;
+            const x8 = (x8_raw === "no") ? -1 : 1;
+            const x9 = (x9_raw === "no") ? -1 : 1;
+
+            // Response 1 effects
+            const x1_effect1 = -2.9 * x1;
+            const x2_effect1 = -3.2 * x2;
+            const x3_effect1 = -1.07 * x3;
+            const x4_effect1 = -0.25 * x4;
+            const x5_effect1 = -1.025 * x5;
+            const x6_effect1 = 0.075 * x6;
+            const x7_effect1 = 0.045 * x7;
+            const x8_effect1 = -0.0475 * x8;
+            const x9_effect1 = 0.35 * x9;
+
+            const x12_effect1 = -1.8 * x1 * x2;
+            const x14_effect1 = 0.05 * x1 * x4;
+            const x15_effect1 = 0.85 * x1 * x5;
+            const x16_effect1 = 0.075 * x1 * x6;
+            const x57_effect1 = 1 * x5 * x7;
+
+            // Response 2 effects
+            const x1_effect2 = -3.2 * x1;
+            const x2_effect2 = -5.5 * x2;
+            const x3_effect2 = -3.25 * x3;
+            const x4_effect2 = 0.05 * x4;
+            const x5_effect2 = -2.5 * x5;
+            const x6_effect2 = 2.8 * x6;
+            const x7_effect2 = 0.375 * x7;
+            const x8_effect2 = 0.025 * x8;
+            const x9_effect2 = 5.375 * x9;
+
+            const x12_effect2 = -0.665 * x1 * x2;
+            const x14_effect2 = 0.56 * x1 * x4;
+            const x15_effect2 = 0.07 * x1 * x5;
+            const x16_effect2 = 0.03 * x1 * x6;
+
+            let r1 = 85.3 + x1_effect1 + x2_effect1 + x3_effect1 + x4_effect1 + x5_effect1 + x6_effect1 + x7_effect1 + x8_effect1 + x9_effect1 +
+                     x12_effect1 + x14_effect1 + x15_effect1 + x16_effect1 + x57_effect1 + rnorm(0, 1);
+
+            let r2 = 83.5 + x1_effect2 + x2_effect2 + x3_effect2 + x4_effect2 + x5_effect2 + x6_effect2 + x7_effect2 + x8_effect2 + x9_effect2 +
+                     x12_effect2 + x14_effect2 + x15_effect2 + x16_effect2 + rnorm(0, 1);
+
+            r1 = Math.max(0, Math.min(100, r1)).toFixed(1);
+            r2 = Math.max(0, Math.min(100, r2)).toFixed(1);
+
+            // Display current responses
+            document.getElementById('rdf-res1').innerText = `${r1}%`;
+            document.getElementById('rdf-res2').innerText = `${r2}%`;
+
+            // Calculate exp counter
+            const expNum = rdfHistory.length > 0 ? Math.max(...rdfHistory.map(d => d.Exp)) + 1 : 1;
+
+            const newRow = {
+                Exp: expNum,
+                Temperature: x1_raw,
+                Acid_concentration: x2_raw,
+                Acid: x3_raw,
+                API_concentration: x4_raw,
+                Time: x5_raw,
+                Volume: x6_raw,
+                Heating: x7_raw,
+                Stirring: x8_raw,
+                Quenching: x9_raw,
+                API_amount: `${r1}%`,
+                Mass_balance: `${r2}%`
+            };
+
+            rdfHistory.unshift(newRow);
+            renderRDFTable();
+        }
+
+        function renderRDFTable() {
+            const tbody = document.getElementById('rdf-table-body');
+            if (rdfHistory.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="12" class="py-6 text-slate-500 italic">No experiments generated yet. Click "Generate Data".</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rdfHistory.map(row => `
+                <tr class="hover:bg-darkbg/50 transition-colors">
+                    <td class="py-2 px-2 font-semibold text-slate-200">${row.Exp}</td>
+                    <td class="py-2 px-2">${row.Temperature}</td>
+                    <td class="py-2 px-2">${row.Acid_concentration}</td>
+                    <td class="py-2 px-2">${row.Acid}</td>
+                    <td class="py-2 px-2">${row.API_concentration}</td>
+                    <td class="py-2 px-2">${row.Time}</td>
+                    <td class="py-2 px-2">${row.Volume}</td>
+                    <td class="py-2 px-2">${row.Heating}</td>
+                    <td class="py-2 px-2">${row.Stirring}</td>
+                    <td class="py-2 px-2">${row.Quenching}</td>
+                    <td class="py-2 px-2 bg-boxrdf1/10 font-bold text-boxrdf1">${row.API_amount}</td>
+                    <td class="py-2 px-2 bg-boxrdf2/10 font-bold text-boxrdf2">${row.Mass_balance}</td>
+                </tr>
+            `).join('');
+        }
+
+        /* ================= EXCEL EXPORT HANDLERS ================= */
+        function formatTimestamp() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        }
+
+        function downloadODTExcel() {
+            if (odtHistory.length === 0) return;
+            const worksheet = XLSX.utils.json_to_sheet(odtHistory);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Exp_data");
+            XLSX.writeFile(workbook, `Disint_Simulation_${formatTimestamp()}.xlsx`);
+        }
+
+        function downloadRDFExcel() {
+            if (rdfHistory.length === 0) return;
+            const worksheet = XLSX.utils.json_to_sheet(rdfHistory);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Exp_data");
+            XLSX.writeFile(workbook, `Degrad_Simulation_${formatTimestamp()}.xlsx`);
+        }
+
+        // Initialize sliders displays
+        window.addEventListener('DOMContentLoaded', () => {
+            ['odt-x1', 'odt-x2', 'odt-x3', 'rdf-x1', 'rdf-x2', 'rdf-x4', 'rdf-x5', 'rdf-x6'].forEach(updateVal);
+        });
+    </script>
+</body>
+</html>

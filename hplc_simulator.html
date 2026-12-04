@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HPLC Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            orange: '#DF6919',
+                            orangeHover: '#c55811',
+                            darkBg: '#0F2537',
+                            cardBg: '#18344d',
+                            border: '#2a4b6c',
+                            text: '#e2e8f0'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            background-color: #0B1924;
+            color: #E2E8F0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        /* Custom Range Slider styling matching primary orange color */
+        input[type=range] {
+            accent-color: #DF6919;
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0F2537;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a4b6c;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #DF6919;
+        }
+
+        .tab-btn.active {
+            border-bottom: 3px solid #DF6919;
+            color: #DF6919;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <div>
+        <nav class="bg-brand-darkBg border-b border-brand-border shadow-md sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    <div class="flex items-center space-x-3">
+                        <i class="fa-solid fa-flask-vial text-2xl text-brand-orange"></i>
+                        <span class="font-bold text-xl tracking-tight text-white">HPLC Simulator</span>
+                    </div>
+                    
+                    <!-- Navigation Tabs -->
+                    <div class="flex space-x-1 sm:space-x-6">
+                        <button onclick="switchTab('about')" id="tab-about" class="tab-btn active px-3 py-4 text-sm font-medium transition-colors text-gray-300 hover:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-circle-info"></i> About
+                        </button>
+                        <button onclick="switchTab('simulator')" id="tab-simulator" class="tab-btn px-3 py-4 text-sm font-medium transition-colors text-gray-300 hover:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-sliders"></i> Simulator
+                        </button>
+                        <button onclick="switchTab('history')" id="tab-history" class="tab-btn px-3 py-4 text-sm font-medium transition-colors text-gray-300 hover:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-table"></i> Historical Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- MAIN CONTAINER -->
+        <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 flex-grow">
+            
+            <section id="content-about" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Simulator Information Card -->
+                    <div class="md:col-span-2 bg-brand-cardBg border border-brand-border rounded-lg p-6 shadow-lg">
+                        <h2 class="text-xl font-bold text-brand-orange mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-info"></i> Simulator Information
+                        </h2>
+                        <p class="text-gray-300 mb-3 leading-relaxed">
+                            This HPLC simulator allows you to explore how different parameters affect chromatographic separation.
+                        </p>
+                        <p class="text-gray-300 mb-3 leading-relaxed">
+                            The simulator models the effects of flow rate, column dimensions, mobile phase composition, detector settings, ionic strength, pH, and temperature on the resulting chromatogram.
+                        </p>
+                        <div class="bg-brand-darkBg p-4 rounded-md border border-brand-border text-sm text-yellow-300 mt-4">
+                            <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                            <strong>Note:</strong> This is a simplified model for educational purposes and doesn't account for all factors that would affect a real HPLC separation.
+                        </div>
+                    </div>
+
+                    <!-- Contact Card -->
+                    <div class="bg-brand-cardBg border border-brand-border rounded-lg p-6 shadow-lg flex flex-col justify-between">
+                        <div>
+                            <h2 class="text-xl font-bold text-brand-orange mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-envelope"></i> Contact
+                            </h2>
+                            <p class="text-gray-300 mb-4">For questions or feedback about these simulator, please contact us.</p>
+                            <ul class="space-y-2 text-sm text-gray-200">
+                                <li class="flex items-center gap-2">
+                                    <i class="fa-solid fa-envelope text-brand-orange"></i>
+                                    <span>Email: <a href="mailto:giorgio.marrubini@unipv.it" class="text-blue-400 hover:underline">giorgio.marrubini@unipv.it</a></span>
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <i class="fa-solid fa-envelope text-brand-orange"></i>
+                                    <span>Email: <a href="mailto:camillomelzi@gmail.com" class="text-blue-400 hover:underline">camillomelzi@gmail.com</a></span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="content-simulator" class="hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <!-- SIDEBAR CONTROLS -->
+                    <div class="lg:col-span-4 bg-brand-cardBg border border-brand-border rounded-lg p-5 shadow-lg space-y-6 max-h-[85vh] overflow-y-auto">
+                        
+                        <!-- Sample Section -->
+                        <div class="border-b border-brand-border pb-4">
+                            <h3 class="text-lg font-bold text-brand-orange mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-vial"></i> Sample
+                            </h3>
+                            <label class="block text-sm font-medium mb-2 text-gray-200">Compounds</label>
+                            <div class="space-y-2 bg-brand-darkBg p-3 rounded border border-brand-border" id="compounds-container">
+                                <!-- Checkboxes populated dynamically -->
+                            </div>
+
+                            <div class="mt-4">
+                                <div class="flex justify-between text-sm mb-1">
+                                    <label for="noise_level" class="text-gray-200">Noise Level</label>
+                                    <span id="noise_level_val" class="text-brand-orange font-semibold">0.01</span>
+                                </div>
+                                <input type="range" id="noise_level" min="0" max="0.5" step="0.01" value="0.01" class="w-full">
+                            </div>
+                        </div>
+
+                        <!-- Instrument Parameters Section -->
+                        <div class="border-b border-brand-border pb-4">
+                            <h3 class="text-lg font-bold text-brand-orange mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-gauge-high"></i> Instrument Parameters
+                            </h3>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-1 text-gray-200">Flow Rate (mL/min)</label>
+                                    <input type="number" id="flow_rate" min="0.1" max="5" step="0.1" value="1.0" class="w-full bg-brand-darkBg border border-brand-border rounded px-3 py-2 text-white focus:outline-none focus:border-brand-orange">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium mb-1 text-gray-200">Injection Volume (μL)</label>
+                                    <input type="number" id="injection_volume" min="1" max="100" step="1" value="10" class="w-full bg-brand-darkBg border border-brand-border rounded px-3 py-2 text-white focus:outline-none focus:border-brand-orange">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium mb-1 text-gray-200">Detection Wavelength</label>
+                                    <select id="detection_wavelength" class="w-full bg-brand-darkBg border border-brand-border rounded px-3 py-2 text-white focus:outline-none focus:border-brand-orange">
+                                        <option value="210 nm">210 nm</option>
+                                        <option value="254 nm" selected>254 nm</option>
+                                        <option value="280 nm">280 nm</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Column Properties Section -->
+                        <div class="border-b border-brand-border pb-4">
+                            <h3 class="text-lg font-bold text-brand-orange mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-columns"></i> Column Properties
+                            </h3>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <label for="column_length" class="text-gray-200">Column Length (mm)</label>
+                                        <span id="column_length_val" class="text-brand-orange font-semibold">150</span>
+                                    </div>
+                                    <input type="range" id="column_length" min="50" max="250" step="10" value="150" class="w-full">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium mb-1 text-gray-200">Column Diameter (mm)</label>
+                                    <select id="column_diameter" class="w-full bg-brand-darkBg border border-brand-border rounded px-3 py-2 text-white focus:outline-none focus:border-brand-orange">
+                                        <option value="2.1">2.1</option>
+                                        <option value="3.0">3.0</option>
+                                        <option value="4.6" selected>4.6</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium mb-1 text-gray-200">Particle Size (μm)</label>
+                                    <select id="particle_size" class="w-full bg-brand-darkBg border border-brand-border rounded px-3 py-2 text-white focus:outline-none focus:border-brand-orange">
+                                        <option value="1.7">1.7</option>
+                                        <option value="3" selected>3</option>
+                                        <option value="5">5</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Mobile Phase Section -->
+                        <div class="pb-2">
+                            <h3 class="text-lg font-bold text-brand-orange mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-droplet"></i> Mobile Phase
+                            </h3>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-1 text-gray-200">Elution Mode</label>
+                                    <select id="gradient_mode" onchange="toggleGradientControls()" class="w-full bg-brand-darkBg border border-brand-border rounded px-3 py-2 text-white focus:outline-none focus:border-brand-orange">
+                                        <option value="isocratic" selected>isocratic</option>
+                                        <option value="gradient">gradient</option>
+                                    </select>
+                                </div>
+
+                                <!-- Isocratic Controls -->
+                                <div id="isocratic-panel">
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <label for="mobile_phase_composition" class="text-gray-200">Organic Phase (%)</label>
+                                        <span id="mobile_phase_composition_val" class="text-brand-orange font-semibold">50</span>
+                                    </div>
+                                    <input type="range" id="mobile_phase_composition" min="0" max="100" step="5" value="50" class="w-full">
+                                </div>
+
+                                <!-- Gradient Controls -->
+                                <div id="gradient-panel" class="hidden space-y-3 bg-brand-darkBg p-3 rounded border border-brand-border">
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <label for="gradient_start" class="text-gray-200">Initial Organic Phase (%)</label>
+                                            <span id="gradient_start_val" class="text-brand-orange font-semibold">5</span>
+                                        </div>
+                                        <input type="range" id="gradient_start" min="0" max="95" step="5" value="5" class="w-full">
+                                    </div>
+
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <label for="gradient_end" class="text-gray-200">Final Organic Phase (%)</label>
+                                            <span id="gradient_end_val" class="text-brand-orange font-semibold">95</span>
+                                        </div>
+                                        <input type="range" id="gradient_end" min="5" max="100" step="5" value="95" class="w-full">
+                                    </div>
+
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <label for="gradient_time" class="text-gray-200">Gradient Time (min)</label>
+                                            <span id="gradient_time_val" class="text-brand-orange font-semibold">10</span>
+                                        </div>
+                                        <input type="range" id="gradient_time" min="1" max="15" step="1" value="10" class="w-full">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <label for="ionic_strength" class="text-gray-200">Ionic Strength (mM)</label>
+                                        <span id="ionic_strength_val" class="text-brand-orange font-semibold">20</span>
+                                    </div>
+                                    <input type="range" id="ionic_strength" min="0" max="50" step="1" value="20" class="w-full">
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <label for="ph" class="text-gray-200">pH</label>
+                                        <span id="ph_val" class="text-brand-orange font-semibold">6.0</span>
+                                    </div>
+                                    <input type="range" id="ph" min="5" max="7" step="0.1" value="6" class="w-full">
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <label for="temperature" class="text-gray-200">Temperature (°C)</label>
+                                        <span id="temperature_val" class="text-brand-orange font-semibold">30</span>
+                                    </div>
+                                    <input type="range" id="temperature" min="20" max="50" step="1" value="30" class="w-full">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Run Simulation Button -->
+                        <button onclick="runSimulation()" class="w-full bg-brand-orange hover:bg-brand-orangeHover text-white font-bold py-3 px-4 rounded-lg shadow-md transition duration-200 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-play"></i> Generate Data
+                        </button>
+                    </div>
+
+                    <!-- MAIN DISPLAY CHARTS & TABLES -->
+                    <div class="lg:col-span-8 space-y-6">
+                        
+                        <!-- Initial Banner Placeholder -->
+                        <div id="no-data-banner" class="bg-brand-cardBg border-2 border-dashed border-red-500 rounded-lg p-6 text-center text-red-400 font-bold">
+                            Press the 'Generate Data' button to start the simulation.
+                        </div>
+
+                        <!-- Chromatogram Card -->
+                        <div id="chromatogram-card" class="bg-brand-cardBg border border-brand-border rounded-lg p-5 shadow-lg hidden">
+                            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-brand-orange"></i> Simulated Chromatogram
+                            </h3>
+                            <div class="relative w-full h-[320px]">
+                                <canvas id="chromatogramPlot"></canvas>
+                            </div>
+
+                            <!-- Gradient Plot Container (Shown only when mode == gradient) -->
+                            <div id="gradient-chart-container" class="mt-6 pt-4 border-t border-brand-border hidden">
+                                <h4 class="text-sm font-semibold text-gray-300 mb-2">Gradient Profile (% Organic vs Time)</h4>
+                                <div class="relative w-full h-[140px]">
+                                    <canvas id="gradientPlot"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Peak Info Table Card -->
+                        <div id="peak-info-card" class="bg-brand-cardBg border border-brand-border rounded-lg p-5 shadow-lg hidden">
+                            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-list-check text-brand-orange"></i> Peak Information
+                            </h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm text-gray-200">
+                                    <thead class="bg-brand-darkBg text-brand-orange border-b border-brand-border">
+                                        <tr>
+                                            <th class="p-3">Compound</th>
+                                            <th class="p-3">RT</th>
+                                            <th class="p-3">Height</th>
+                                            <th class="p-3">Width</th>
+                                            <th class="p-3">Area</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="peak-info-tbody" class="divide-y divide-brand-border">
+                                        <!-- Dynamic peak rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+            <section id="content-history" class="hidden space-y-6">
+                <div class="bg-brand-cardBg border border-brand-border rounded-lg p-6 shadow-lg space-y-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-brand-border pb-4">
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-history text-brand-orange"></i> Historical Data
+                        </h2>
+                        <div class="flex flex-wrap gap-3">
+                            <button onclick="exportToExcel()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded transition flex items-center gap-2 text-sm shadow">
+                                <i class="fa-solid fa-file-excel"></i> Save historical data to Excel
+                            </button>
+                            <button onclick="resetHistory()" class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded transition flex items-center gap-2 text-sm shadow">
+                                <i class="fa-solid fa-trash"></i> Reset historical data
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto max-h-[600px] border border-brand-border rounded">
+                        <table class="w-full text-xs text-left text-gray-200 whitespace-nowrap">
+                            <thead class="bg-brand-darkBg text-gray-300 sticky top-0 z-10 border-b border-brand-border">
+                                <tr>
+                                    <th class="p-2 border-r border-brand-border">Exp</th>
+                                    <th class="p-2 border-r border-brand-border">Compound</th>
+                                    <th class="p-2 border-r border-brand-border">Elution_Mode</th>
+                                    <th class="p-2 border-r border-brand-border">Flow</th>
+                                    <th class="p-2 border-r border-brand-border">Vol</th>
+                                    <th class="p-2 border-r border-brand-border">Wavelength</th>
+                                    <th class="p-2 border-r border-brand-border">C_Length</th>
+                                    <th class="p-2 border-r border-brand-border">C_Diameter</th>
+                                    <th class="p-2 border-r border-brand-border">Size</th>
+                                    <th class="p-2 border-r border-brand-border">Phase</th>
+                                    <th class="p-2 border-r border-brand-border">Grad_Start</th>
+                                    <th class="p-2 border-r border-brand-border">Grad_End</th>
+                                    <th class="p-2 border-r border-brand-border">Grad_Time</th>
+                                    <th class="p-2 border-r border-brand-border">Ionic_Str</th>
+                                    <th class="p-2 border-r border-brand-border">pH</th>
+                                    <th class="p-2 border-r border-brand-border">Temp</th>
+                                    <!-- Highlighted response metrics -->
+                                    <th class="p-2 bg-gray-600 text-white font-bold border-r border-brand-border">RT</th>
+                                    <th class="p-2 bg-gray-600 text-white font-bold border-r border-brand-border">Height</th>
+                                    <th class="p-2 bg-gray-600 text-white font-bold border-r border-brand-border">Width</th>
+                                    <th class="p-2 bg-gray-600 text-white font-bold">Area</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-tbody" class="divide-y divide-brand-border bg-brand-darkBg">
+                                <tr>
+                                    <td colspan="20" class="p-4 text-center text-gray-400 italic">No recorded data. Run a simulation.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <footer class="bg-brand-darkBg border-t border-brand-border py-3 px-6 text-center text-xs text-gray-400 flex justify-between items-center">
+        <span></span>
+        <span>Version 1.0</span>
+        <span></span>
+    </footer>
+
+    <script>
+        // Database of Compounds matching R list in app_2.R
+        const compoundsDB = [
+            {
+                name: "Caffeine",
+                rt: 3.5,
+                concentration: 1.0,
+                solvent_sensitivity: 0.7,
+                response_factors: { "210 nm": 0.6, "254 nm": 1.0, "280 nm": 0.8 },
+                ionic_sensitivity: 0.3,
+                ph_sensitivity: 0.2,
+                optimal_ph: 6.0
+            },
+            {
+                name: "Paracetamol",
+                rt: 2.0,
+                concentration: 1.0,
+                solvent_sensitivity: 0.5,
+                response_factors: { "210 nm": 0.8, "254 nm": 0.6, "280 nm": 0.3 },
+                ionic_sensitivity: 0.2,
+                ph_sensitivity: 0.3,
+                optimal_ph: 5.5
+            },
+            {
+                name: "Aspirin",
+                rt: 4.2,
+                concentration: 1.0,
+                solvent_sensitivity: 0.6,
+                response_factors: { "210 nm": 0.9, "254 nm": 0.5, "280 nm": 0.2 },
+                ionic_sensitivity: 0.5,
+                ph_sensitivity: 0.6,
+                optimal_ph: 6.5
+            },
+            {
+                name: "Ibuprofen",
+                rt: 7.8,
+                concentration: 1.0,
+                solvent_sensitivity: 0.8,
+                response_factors: { "210 nm": 0.7, "254 nm": 0.4, "280 nm": 0.3 },
+                ionic_sensitivity: 0.6,
+                ph_sensitivity: 0.7,
+                optimal_ph: 5.2
+            },
+            {
+                name: "Naproxen",
+                rt: 6.5,
+                concentration: 1.0,
+                solvent_sensitivity: 0.75,
+                response_factors: { "210 nm": 0.8, "254 nm": 0.7, "280 nm": 0.5 },
+                ionic_sensitivity: 0.55,
+                ph_sensitivity: 0.65,
+                optimal_ph: 5.8
+            }
+        ];
+
+        // Global State
+        let experimentCounter = 0;
+        let historyData = [];
+        let chromatogramChart = null;
+        let gradientChart = null;
+
+        // Gaussian Random Number Generator (Box-Muller transform matching R's rnorm)
+        function randn_bm(mean = 0, sd = 1) {
+            let u = 0, v = 0;
+            while(u === 0) u = Math.random();
+            while(v === 0) v = Math.random();
+            let num = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+            return num * sd + mean;
+        }
+
+        window.onload = function() {
+            // Populate compound checkboxes
+            const container = document.getElementById('compounds-container');
+            compoundsDB.forEach((comp, idx) => {
+                const isChecked = comp.name === "Caffeine" ? "checked" : "";
+                const div = document.createElement('div');
+                div.className = "flex items-center space-x-2";
+                div.innerHTML = `
+                    <input type="checkbox" id="comp_${idx}" value="${comp.name}" ${isChecked} class="rounded text-brand-orange focus:ring-brand-orange bg-gray-800 border-gray-600">
+                    <label for="comp_${idx}" class="text-sm text-gray-200 cursor-pointer">${comp.name}</label>
+                `;
+                container.appendChild(div);
+            });
+
+            // Bind slider displays
+            bindSliderDisplay('noise_level', 'noise_level_val');
+            bindSliderDisplay('column_length', 'column_length_val');
+            bindSliderDisplay('mobile_phase_composition', 'mobile_phase_composition_val');
+            bindSliderDisplay('gradient_start', 'gradient_start_val');
+            bindSliderDisplay('gradient_end', 'gradient_end_val');
+            bindSliderDisplay('gradient_time', 'gradient_time_val');
+            bindSliderDisplay('ionic_strength', 'ionic_strength_val');
+            bindSliderDisplay('ph', 'ph_val');
+            bindSliderDisplay('temperature', 'temperature_val');
+        };
+
+        function bindSliderDisplay(sliderId, displayId) {
+            const slider = document.getElementById(sliderId);
+            const display = document.getElementById(displayId);
+            if(slider && display) {
+                slider.addEventListener('input', (e) => {
+                    display.textContent = e.target.value;
+                });
+            }
+        }
+
+        // Tab Navigation Logic
+        function switchTab(tabName) {
+            ['about', 'simulator', 'history'].forEach(t => {
+                document.getElementById(`content-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('active');
+            });
+
+            document.getElementById(`content-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+
+            // Resize charts if switching to simulator tab
+            if(tabName === 'simulator' && chromatogramChart) {
+                setTimeout(() => {
+                    chromatogramChart.resize();
+                    if(gradientChart) gradientChart.resize();
+                }, 50);
+            }
+        }
+
+        // Toggle Gradient vs Isocratic inputs
+        function toggleGradientControls() {
+            const mode = document.getElementById('gradient_mode').value;
+            const isoPanel = document.getElementById('isocratic-panel');
+            const gradPanel = document.getElementById('gradient-panel');
+
+            if(mode === 'gradient') {
+                isoPanel.classList.add('hidden');
+                gradPanel.classList.remove('hidden');
+            } else {
+                isoPanel.classList.remove('hidden');
+                gradPanel.classList.add('hidden');
+            }
+        }
+
+        function simulateChromatogram(params) {
+            const timePoints = [];
+            for (let t = 0; t <= 15.0001; t += 0.01) {
+                timePoints.push(parseFloat(t.toFixed(2)));
+            }
+
+            const len = timePoints.length;
+            const baseline = new Array(len);
+            for(let i = 0; i < len; i++) {
+                baseline[i] = 0.01 + params.noiseLevel * randn_bm(0, 0.5);
+            }
+
+            // Calculate mobile phase composition at each time point for gradient elution
+            const mobilePhaseAtTime = new Array(len);
+            for(let i = 0; i < len; i++) {
+                let t = timePoints[i];
+                if(params.gradientMode === "isocratic") {
+                    mobilePhaseAtTime[i] = params.mobilePhaseComposition;
+                } else {
+                    if(t <= 0) {
+                        mobilePhaseAtTime[i] = params.gradientStart;
+                    } else if(t >= params.gradientTime) {
+                        mobilePhaseAtTime[i] = params.gradientEnd;
+                    } else {
+                        mobilePhaseAtTime[i] = params.gradientStart + (params.gradientEnd - params.gradientStart) * (t / params.gradientTime);
+                    }
+                }
+            }
+
+            const RTs = [];
+            const Areas = [];
+            const Widths = [];
+            const Heights = [];
+            const peaks = Array.from({ length: len }, () => new Array(params.selectedCompounds.length).fill(0));
+
+            params.selectedCompounds.forEach((comp, idx) => {
+                let rt_adjusted = 0;
+
+                if (params.gradientMode === "isocratic") {
+                    let base_rt = comp.rt;
+                    rt_adjusted = base_rt * (1 / params.flowRate) * 1.5;
+                    rt_adjusted *= (params.columnLength / 150);
+                    rt_adjusted *= (1 - (params.mobilePhaseComposition / 100) * comp.solvent_sensitivity);
+
+                    let ionic_factor = 1 + (params.ionicStrength / 50) * comp.ionic_sensitivity;
+                    rt_adjusted *= ionic_factor;
+
+                    let ph_difference = Math.abs(params.ph - comp.optimal_ph);
+                    let ph_factor = 1 + (ph_difference / 2) * comp.ph_sensitivity;
+                    rt_adjusted *= ph_factor;
+
+                    let temp_factor = (1 - (params.temperature - 30) * 0.015);
+                    rt_adjusted *= temp_factor;
+
+                    rt_adjusted *= (1 + randn_bm(0, 0.01));
+                    RTs.push(rt_adjusted);
+                } else {
+                    // Gradient model
+                    let k0 = comp.rt * 5;
+                    let S = comp.solvent_sensitivity * 10;
+                    let b = (params.gradientEnd - params.gradientStart) / params.gradientTime;
+                    if(b === 0) b = 0.001; // avoid division by zero
+
+                    let t0 = 0.5 * (params.columnLength / 150) * (1 / params.flowRate);
+                    let gradient_rt = t0 + (Math.log(k0) / (S * b * params.flowRate));
+
+                    gradient_rt *= (params.columnLength / 150);
+                    gradient_rt *= (1 + (params.ionicStrength / 50) * comp.ionic_sensitivity);
+
+                    let ph_difference = Math.abs(params.ph - comp.optimal_ph);
+                    let ph_factor = 1 + (ph_difference / 2) * comp.ph_sensitivity;
+                    gradient_rt *= ph_factor;
+
+                    let temp_factor = (1 - (params.temperature - 30) * 0.015);
+                    gradient_rt *= temp_factor;
+
+                    gradient_rt *= (1 + randn_bm(0, 0.01));
+                    gradient_rt = Math.max(0.5, Math.min(14.5, gradient_rt));
+                    RTs.push(gradient_rt);
+                }
+
+                // Peak width calculation
+                let peak_width = 0;
+                if(params.gradientMode === "isocratic") {
+                    peak_width = 0.1 * (params.particleSize / 3) * (params.columnDiameter / 4.6);
+                } else {
+                    peak_width = 0.07 * (params.particleSize / 3) * (params.columnDiameter / 4.6);
+                }
+
+                peak_width *= (1 - (params.temperature - 30) * 0.01);
+                peak_width *= (1 + randn_bm(0, 0.05));
+                Widths.push(peak_width);
+
+                // Peak height calculation
+                let responseFactor = comp.response_factors[params.detectionWavelength] || 0.5;
+                let peak_height = comp.concentration * (params.injectionVolume / 10) * responseFactor;
+                peak_height *= (1 + randn_bm(0, 0.02));
+                Heights.push(peak_height);
+
+                // Generate peak curve points
+                let sumPeak = 0;
+                for(let i = 0; i < len; i++) {
+                    let val = peak_height * Math.exp(-0.5 * Math.pow((timePoints[i] - RTs[idx]) / peak_width, 2));
+                    peaks[i][idx] = val;
+                    sumPeak += val;
+                }
+
+                // Numerical integration for area
+                let area = sumPeak * 0.01;
+                Areas.push(area);
+            });
+
+            // Total signal = baseline + sum of all peaks
+            const signal = new Array(len);
+            for(let i = 0; i < len; i++) {
+                let pSum = 0;
+                for(let c = 0; c < params.selectedCompounds.length; c++) {
+                    pSum += peaks[i][c];
+                }
+                signal[i] = baseline[i] + pSum;
+            }
+
+            return {
+                timePoints: timePoints,
+                signal: signal,
+                mobilePhaseAtTime: mobilePhaseAtTime,
+                RTs: RTs,
+                Heights: Heights,
+                Widths: Widths,
+                Areas: Areas
+            };
+        }
+
+        function runSimulation() {
+            // Get selected compounds
+            const checkboxes = document.querySelectorAll('#compounds-container input[type=checkbox]:checked');
+            const selectedNames = Array.from(checkboxes).map(cb => cb.value);
+
+            if(selectedNames.length === 0) {
+                // Inline message box instead of alert()
+                const banner = document.getElementById('no-data-banner');
+                banner.innerText = "Please select at least one compound for the simulation.";
+                banner.classList.remove('hidden');
+                return;
+            }
+
+            const selectedCompounds = compoundsDB.filter(c => selectedNames.includes(c.name));
+
+            // Gather Parameters
+            const params = {
+                selectedCompounds: selectedCompounds,
+                noiseLevel: parseFloat(document.getElementById('noise_level').value),
+                flowRate: parseFloat(document.getElementById('flow_rate').value),
+                injectionVolume: parseFloat(document.getElementById('injection_volume').value),
+                detectionWavelength: document.getElementById('detection_wavelength').value,
+                columnLength: parseFloat(document.getElementById('column_length').value),
+                columnDiameter: parseFloat(document.getElementById('column_diameter').value),
+                particleSize: parseFloat(document.getElementById('particle_size').value),
+                gradientMode: document.getElementById('gradient_mode').value,
+                mobilePhaseComposition: parseFloat(document.getElementById('mobile_phase_composition').value),
+                gradientStart: parseFloat(document.getElementById('gradient_start').value),
+                gradientEnd: parseFloat(document.getElementById('gradient_end').value),
+                gradientTime: parseFloat(document.getElementById('gradient_time').value),
+                ionicStrength: parseFloat(document.getElementById('ionic_strength').value),
+                ph: parseFloat(document.getElementById('ph').value),
+                temperature: parseFloat(document.getElementById('temperature').value)
+            };
+
+            experimentCounter++;
+
+            // Run math simulation
+            const results = simulateChromatogram(params);
+
+            // Hide placeholder banner, display cards
+            document.getElementById('no-data-banner').classList.add('hidden');
+            document.getElementById('chromatogram-card').classList.remove('hidden');
+            document.getElementById('peak-info-card').classList.remove('hidden');
+
+            // Render Chromatogram Plot
+            renderChromatogramChart(results.timePoints, results.signal);
+
+            // Render Gradient Plot if gradient mode active
+            const gradContainer = document.getElementById('gradient-chart-container');
+            if(params.gradientMode === "gradient") {
+                gradContainer.classList.remove('hidden');
+                renderGradientChart(results.timePoints, results.mobilePhaseAtTime);
+            } else {
+                gradContainer.classList.add('hidden');
+            }
+
+            // Render Peak Summary Table
+            renderPeakTable(selectedCompounds, results);
+
+            // Append results to History
+            appendToHistory(params, selectedCompounds, results);
+        }
+
+        function renderChromatogramChart(timePoints, signal) {
+            const ctx = document.getElementById('chromatogramPlot').getContext('2d');
+            
+            if(chromatogramChart) {
+                chromatogramChart.destroy();
+            }
+
+            chromatogramChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timePoints,
+                    datasets: [{
+                        label: 'Detector Response (AU)',
+                        data: signal,
+                        borderColor: '#3b82f6',
+                        borderWidth: 1.5,
+                        pointRadius: 0,
+                        tension: 0.1,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 300 },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: (ctx) => `Response: ${ctx.parsed.y.toFixed(4)} AU`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Retention Time (min)', color: '#94a3b8', font: { size: 13 } },
+                            ticks: { color: '#cbd5e1' },
+                            grid: { color: '#1e293b' },
+                            min: 0,
+                            max: 15
+                        },
+                        y: {
+                            title: { display: true, text: 'Detector Response (AU)', color: '#94a3b8', font: { size: 13 } },
+                            ticks: { color: '#cbd5e1' },
+                            grid: { color: '#1e293b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderGradientChart(timePoints, mobilePhase) {
+            const ctx = document.getElementById('gradientPlot').getContext('2d');
+
+            if(gradientChart) {
+                gradientChart.destroy();
+            }
+
+            gradientChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timePoints,
+                    datasets: [{
+                        label: '% Organic',
+                        data: mobilePhase,
+                        borderColor: '#10b981',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 300 },
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Time (min)', color: '#94a3b8' },
+                            ticks: { color: '#cbd5e1' },
+                            grid: { color: '#1e293b' },
+                            min: 0,
+                            max: 15
+                        },
+                        y: {
+                            title: { display: true, text: '% Organic', color: '#94a3b8' },
+                            ticks: { color: '#cbd5e1' },
+                            grid: { color: '#1e293b' },
+                            min: 0,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderPeakTable(compounds, results) {
+            const tbody = document.getElementById('peak-info-tbody');
+            tbody.innerHTML = '';
+
+            compounds.forEach((comp, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-brand-darkBg transition";
+                tr.innerHTML = `
+                    <td class="p-3 font-medium text-white">${comp.name}</td>
+                    <td class="p-3 text-brand-orange font-semibold">${results.RTs[idx].toFixed(3)}</td>
+                    <td class="p-3">${results.Heights[idx].toFixed(3)}</td>
+                    <td class="p-3">${results.Widths[idx].toFixed(3)}</td>
+                    <td class="p-3">${results.Areas[idx].toFixed(3)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function appendToHistory(params, compounds, results) {
+            compounds.forEach((comp, idx) => {
+                const record = {
+                    Exp: experimentCounter,
+                    Compound: comp.name,
+                    Elution_Mode: params.gradientMode,
+                    Flow: params.flowRate,
+                    Vol: params.injectionVolume,
+                    Wavelength: params.detectionWavelength,
+                    C_Length: params.columnLength,
+                    C_Diameter: params.columnDiameter,
+                    Size: params.particleSize,
+                    Phase: params.gradientMode === "isocratic" ? params.mobilePhaseComposition : "",
+                    Grad_Start: params.gradientMode === "gradient" ? params.gradientStart : "",
+                    Grad_End: params.gradientMode === "gradient" ? params.gradientEnd : "",
+                    Grad_Time: params.gradientMode === "gradient" ? params.gradientTime : "",
+                    Ionic_Str: params.ionicStrength,
+                    pH: params.ph,
+                    Temp: params.temperature,
+                    RT: results.RTs[idx].toFixed(3),
+                    Height: results.Heights[idx].toFixed(3),
+                    Width: results.Widths[idx].toFixed(3),
+                    Area: results.Areas[idx].toFixed(3)
+                };
+                historyData.push(record);
+            });
+
+            updateHistoryTableUI();
+        }
+
+        function updateHistoryTableUI() {
+            const tbody = document.getElementById('history-tbody');
+            if(historyData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="20" class="p-4 text-center text-gray-400 italic">No recorded data. Run a simulation.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            historyData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-brand-cardBg transition border-b border-brand-border";
+                tr.innerHTML = `
+                    <td class="p-2 border-r border-brand-border">${row.Exp}</td>
+                    <td class="p-2 border-r border-brand-border font-medium text-white">${row.Compound}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Elution_Mode}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Flow}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Vol}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Wavelength}</td>
+                    <td class="p-2 border-r border-brand-border">${row.C_Length}</td>
+                    <td class="p-2 border-r border-brand-border">${row.C_Diameter}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Size}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Phase}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Grad_Start}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Grad_End}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Grad_Time}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Ionic_Str}</td>
+                    <td class="p-2 border-r border-brand-border">${row.pH}</td>
+                    <td class="p-2 border-r border-brand-border">${row.Temp}</td>
+                    <td class="p-2 border-r border-brand-border bg-gray-800 text-brand-orange font-bold">${row.RT}</td>
+                    <td class="p-2 border-r border-brand-border bg-gray-800 font-semibold">${row.Height}</td>
+                    <td class="p-2 border-r border-brand-border bg-gray-800 font-semibold">${row.Width}</td>
+                    <td class="p-2 bg-gray-800 font-semibold">${row.Area}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetHistory() {
+            historyData = [];
+            experimentCounter = 0;
+            updateHistoryTableUI();
+        }
+
+        function exportToExcel() {
+            if(historyData.length === 0) {
+                return;
+            }
+
+            // Create Worksheet from array of objects
+            const worksheet = XLSX.utils.json_to_sheet(historyData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Simulation Data");
+
+            // Format date string for filename matching R downloadHandler format
+            const now = new Date();
+            const dateStr = now.getFullYear() +
+                String(now.getMonth() + 1).padStart(2, '0') +
+                String(now.getDate()).padStart(2, '0') + "_" +
+                String(now.getHours()).padStart(2, '0') +
+                String(now.getMinutes()).padStart(2, '0');
+
+            XLSX.writeFile(workbook, `HPLC_Simulation_${dateStr}.xlsx`);
+        }
+    </script>
+</body>
+</html>

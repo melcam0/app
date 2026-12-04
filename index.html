@@ -21,6 +21,7 @@
       --reg: #0f766e;
       --uni: #6d28d9;
       --pca: #b45309;
+      --sim: #0369a1;
 
       --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
       --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -38,6 +39,7 @@
         --reg: #4fd1c0;
         --uni: #b69cff;
         --pca: #f0b35a;
+        --sim: #38bdf8;
       }
     }
 
@@ -47,6 +49,8 @@
     body {
       margin: 0;
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
       font-family: var(--sans);
       color: var(--ink);
       background: var(--bg);
@@ -56,82 +60,229 @@
     a { color: inherit; }
     :focus-visible { outline: 3px solid var(--doe); outline-offset: 3px; border-radius: 6px; }
 
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .wrap {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
 
     /* Top bar */
     .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 22px 0; border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
       font-size: 0.95rem;
     }
-    .brand { display: flex; align-items: center; gap: 12px; font-weight: 650; letter-spacing: -0.01em; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+    }
     .brand-mark { width: 32px; height: 32px; flex-shrink: 0; }
-    .topbar nav { display: flex; gap: 24px; color: var(--muted); }
-    .topbar nav a { text-decoration: none; }
-    .topbar nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-    @media (max-width: 560px) { .topbar nav { display: none; } }
+    .topbar nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      color: var(--muted);
+    }
+    .topbar nav button {
+      background: none;
+      border: none;
+      padding: 4px 2px;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .topbar nav button:hover,
+    .topbar nav button[aria-current="page"] {
+      color: var(--ink);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
 
     /* Hero */
-    .hero { padding: 64px 0 48px; }
-    @media (max-width: 860px) { .hero { padding: 40px 0 32px; } }
+    .hero { padding: 56px 0 36px; }
+    @media (max-width: 860px) { .hero { padding: 36px 0 28px; } }
 
     h1 {
-      margin: 0 0 18px;
+      margin: 0 0 16px;
       font-family: var(--serif);
       font-weight: 600;
-      font-size: clamp(2.2rem, 4.6vw, 3.4rem);
+      font-size: clamp(2.1rem, 4.4vw, 3.2rem);
       max-width: none;
       line-height: 1.08;
       letter-spacing: -0.02em;
       text-wrap: balance;
     }
-    .lede { margin: 0; max-width: none; font-size: 1.15rem; color: var(--muted); }
+    .lede { margin: 0; max-width: none; font-size: 1.12rem; color: var(--muted); }
 
-    /* Tools */
-    .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 8px 0 22px; }
-    h2.section-title { margin: 0; font-family: var(--serif); font-size: 1.7rem; font-weight: 600; letter-spacing: -0.015em; }
+    /* Page views */
+    .page-view { flex: 1; }
+    .page-view[hidden] { display: none; }
+
+    /* Section headers & grids */
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin: 8px 0 22px;
+    }
+    h2.section-title {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.7rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
     .section-note { margin: 0; color: var(--muted); font-size: 0.95rem; }
 
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
     @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
 
     .card {
-      display: flex; flex-direction: column;
-      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-      text-decoration: none; overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      text-decoration: none;
+      overflow: hidden;
       transition: border-color 0.15s;
     }
     .card:hover, .card:focus-visible { border-color: var(--accent); }
     .card:focus-visible { outline-color: var(--accent); }
 
     .thumb {
-      background: var(--panel); border-bottom: 1px solid var(--line);
-      color: var(--accent); padding: 18px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      color: var(--accent);
+      padding: 18px 20px;
     }
     .thumb svg { display: block; width: 100%; height: 120px; }
 
-    .card-body { display: flex; flex-direction: column; gap: 10px; padding: 22px 24px 24px; flex: 1; }
-    .card-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-    .card h3 { margin: 0; font-family: var(--serif); font-size: 1.45rem; font-weight: 600; letter-spacing: -0.01em; }
-    .ver { font-size: 0.84rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 22px 24px 24px;
+      flex: 1;
+    }
+    .card-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card h3 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.45rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .ver {
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .card p { margin: 0; color: var(--muted); font-size: 0.97rem; }
     .use { color: var(--ink); }
     .use b { font-weight: 650; }
-    .cta { margin-top: auto; padding-top: 12px; font-weight: 650; font-size: 0.95rem; color: var(--accent); }
+    .cta {
+      margin-top: auto;
+      padding-top: 12px;
+      font-weight: 650;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
     .card:hover .cta { text-decoration: underline; text-underline-offset: 4px; }
 
     .c-doe { --accent: var(--doe); }
     .c-reg { --accent: var(--reg); }
     .c-uni { --accent: var(--uni); }
     .c-pca { --accent: var(--pca); }
+    .c-sim { --accent: var(--sim); }
 
-    /* Info band */
-    .info { margin: 56px 0 0; padding: 28px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-    @media (max-width: 800px) { .info { grid-template-columns: 1fr; gap: 20px; } }
-    .info h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 650; }
-    .info p { margin: 0; color: var(--muted); font-size: 0.94rem; max-width: 40ch; }
+    /* Under construction pages */
+    .wip-box {
+      margin: 24px 0 40px;
+      padding: 40px 32px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .wip-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .wip-box h2 {
+      margin: 0 0 10px;
+      font-family: var(--serif);
+      font-size: 1.8rem;
+      font-weight: 600;
+    }
+    .wip-box p {
+      margin: 0 0 20px;
+      color: var(--muted);
+      max-width: 60ch;
+    }
+    .wip-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn-link {
+      display: inline-block;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 0.92rem;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-link:hover { border-color: var(--doe); }
 
-    footer { margin-top: 24px; padding: 24px 0 48px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 0.9rem; }
+    /* Always visible footer */
+    footer {
+      margin-top: 48px;
+      padding: 24px 0 44px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
     footer a { color: var(--ink); }
 
     @media (prefers-reduced-motion: reduce) {
@@ -142,8 +293,8 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
-      <div class="brand">
+    <header class="topbar">
+      <a class="brand" href="#tools" onclick="navigateTo('tools'); return false;">
         <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
           <rect width="64" height="64" rx="14" fill="currentColor" opacity="0.1"/>
           <circle cx="20" cy="42" r="5" fill="var(--doe)"/>
@@ -151,46 +302,77 @@
           <circle cx="44" cy="20" r="5" fill="var(--pca)"/>
         </svg>
         <span id="brand-name">Statistical Lab</span>
-      </div>
-      <nav aria-label="Page sections">
-        <a href="#tools">Tools</a>
-        <a href="#about">About</a>
-        <a href="#contact">Contact</a>
+      </a>
+      <nav aria-label="Primary navigation">
+        <button type="button" id="nav-tools" onclick="navigateTo('tools')">Tools</button>
+        <button type="button" id="nav-simulators" onclick="navigateTo('simulators')">Simulators</button>
+        <button type="button" id="nav-about" onclick="navigateTo('about')">About</button>
+        <button type="button" id="nav-contact" onclick="navigateTo('contact')">Contact</button>
       </nav>
-    </div>
-
-    <header class="hero">
-      <h1>Interactive tools for experimental design and data analysis</h1>
-      <p class="lede">
-        Four browser-based applications for exploring designs, fitting models and reading data,
-        built for university courses, professional training and consulting work.
-      </p>
     </header>
 
-    <main id="tools">
+    <div class="hero">
+      <h1 id="hero-title">Interactive tools for experimental design and data analysis</h1>
+      <p class="lede" id="hero-lede">
+        Browser-based statistical applications and process simulators for university courses,
+        training and data exploration.
+      </p>
+    </div>
+
+    <!-- PAGE 1: APPLICATIONS (Tools) -->
+    <main class="page-view" id="view-tools" aria-label="Applications">
       <div class="section-head">
         <h2 class="section-title">Applications</h2>
-        <p class="section-note">Each one opens in this window.</p>
+        <p class="section-note">
+          Each one opens in this window · <a href="#simulators" onclick="navigateTo('simulators'); return false;">Go to Simulators</a>
+        </p>
       </div>
-      <div class="grid" id="grid"></div>
+      <div class="grid" id="grid-apps"></div>
     </main>
 
-    <section class="info" id="about" aria-label="About these tools">
-      <div>
-        <h3>Made for teaching</h3>
-        <p>Change an input and see the result update, so the effect of every choice is visible during the lesson.</p>
+    <!-- PAGE 2: SIMULATORS -->
+    <section class="page-view" id="view-simulators" aria-label="Simulators" hidden>
+      <div class="section-head">
+        <h2 class="section-title">Simulators</h2>
+        <p class="section-note">Interactive pharmaceutical and process simulators.</p>
       </div>
-      <div>
-        <h3>Works for client projects too</h3>
-        <p>The same tools support exploratory analysis and quick checks in consulting engagements.</p>
-      </div>
-      <div id="privacy" hidden>
-        <h3>Your data stays on your device</h3>
-        <p>Files you load are processed in the browser and are not uploaded to a server.</p>
+      <div class="grid" id="grid-simulators"></div>
+    </section>
+
+    <!-- PAGE 3: ABOUT (Under construction) -->
+    <section class="page-view" id="view-about" aria-label="About" hidden>
+      <div class="wip-box">
+        <span class="wip-badge">Page under construction</span>
+        <h2>About</h2>
+        <p>
+          This page is currently under construction. Information about the project, pedagogical goals
+          and methodology will be published here soon.
+        </p>
+        <div class="wip-actions">
+          <button type="button" class="btn-link" onclick="navigateTo('tools')">Back to Applications</button>
+          <button type="button" class="btn-link" onclick="navigateTo('simulators')">Go to Simulators</button>
+        </div>
       </div>
     </section>
 
-    <footer id="contact">
+    <!-- PAGE 4: CONTACT (Under construction) -->
+    <section class="page-view" id="view-contact" aria-label="Contact" hidden>
+      <div class="wip-box">
+        <span class="wip-badge">Page under construction</span>
+        <h2>Contact</h2>
+        <p>
+          This contact page is currently under construction. Direct contact details and inquiry forms
+          will be available here shortly.
+        </p>
+        <div class="wip-actions">
+          <button type="button" class="btn-link" onclick="navigateTo('tools')">Back to Applications</button>
+          <button type="button" class="btn-link" onclick="navigateTo('simulators')">Go to Simulators</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ALWAYS VISIBLE FOOTER -->
+    <footer id="footer">
       <span id="credit"></span>
       <span id="contact-line"></span>
     </footer>
@@ -202,9 +384,7 @@
       owner: "Your Name",
       affiliation: "Your University / Company",
       email: "name@example.com",
-      year: new Date().getFullYear(),
-      // Show the privacy note ONLY if it is true for all four apps.
-      showPrivacyNote: false
+      year: new Date().getFullYear()
     };
 
     const APPS = [
@@ -233,6 +413,36 @@
         cta: "Open the PCA tool"
       }
     ];
+
+    const SIMULATORS = [
+      {
+        key: "sim",
+        title: "Granulation Simulator",
+        version: "PAT",
+        href: "Granulation simulator.html",
+        text: "Simulate high-shear wet granulation batches to study impeller speed vs. granule d50 particle size, dispersion plots and correlation metrics.",
+        use: "Explore how impeller speed and process noise affect granule d50.",
+        cta: "Open the Granulation simulator"
+      },
+      {
+        key: "sim",
+        title: "HPLC Simulator",
+        version: "v1.0",
+        href: "hplc_simulator.html",
+        text: "Simulate isocratic and gradient chromatographic separations across compounds, flow rates, column dimensions, pH, ionic strength and temperature.",
+        use: "Inspect retention time, peak width, height and area in simulated chromatograms.",
+        cta: "Open the HPLC simulator"
+      },
+      {
+        key: "sim",
+        title: "ODT & Forced Degradation Simulators",
+        version: "v1.1",
+        href: "Two simulators_app.html",
+        text: "Combined simulator for Orally Disintegrating Tablets (disintegration time and hardness) and Forced Degradation reactions (residual API and mass balance).",
+        use: "Test formulation parameters or degradation reaction conditions and export history to Excel.",
+        cta: "Open the ODT & Degradation simulators"
+      }
+    ];
     /* ------------------------------------- */
 
     const THUMBS = {
@@ -252,7 +462,7 @@
       uni: `<svg viewBox="0 0 240 120" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M14 104H226" opacity="0.4" stroke-width="1.6"/>
         <path d="M20 104C50 104 60 22 90 22S130 104 160 104" fill="currentColor" fill-opacity="0.14"/>
-        <path d="M70 104C100 104 110 36 140 36S180 104 210 104" opacity="0.6" stroke-dasharray="0"/>
+        <path d="M70 104C100 104 110 36 140 36S180 104 210 104" opacity="0.6"/>
         <path d="M90 22V104M140 36V104" stroke-dasharray="4 4" stroke-width="1.4"/>
       </svg>`,
       pca: `<svg viewBox="0 0 240 120" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -264,28 +474,67 @@
         </g>
         <g stroke-width="2.2"><path d="M120 60L168 22M120 60L176 78M120 60L76 40"/></g>
         <g fill="currentColor" stroke="none"><path d="M168 22l-9 3 5 6zM176 78l-9-1 3 8zM76 40l8 4-5 6z"/></g>
+      </svg>`,
+      sim: `<svg viewBox="0 0 240 120" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M18 102H222" opacity="0.4"/>
+        <path d="M24 92C52 92 64 32 92 32C116 32 122 86 146 86C170 86 182 24 214 24" stroke-width="2.2"/>
+        <g fill="currentColor" stroke="none">
+          <circle cx="92" cy="32" r="4"/>
+          <circle cx="146" cy="86" r="4"/>
+          <circle cx="214" cy="24" r="4"/>
+        </g>
       </svg>`
     };
 
-    // Cards
-    const grid = document.getElementById("grid");
-    grid.innerHTML = APPS.map(a => `
-      <a class="card c-${a.key}" href="${encodeURI(a.href)}">
-        <div class="thumb">${THUMBS[a.key]}</div>
-        <div class="card-body">
-          <div class="card-title"><h3>${a.title}</h3><span class="ver">${a.version}</span></div>
-          <p>${a.text}</p>
-          <p class="use"><b>Typical use:</b> ${a.use}</p>
-          <span class="cta">${a.cta}</span>
-        </div>
-      </a>`).join("");
+    function renderCards(items, targetId) {
+      const container = document.getElementById(targetId);
+      container.innerHTML = items.map(a => `
+        <a class="card c-${a.key}" href="${encodeURI(a.href)}">
+          <div class="thumb">${THUMBS[a.key]}</div>
+          <div class="card-body">
+            <div class="card-title"><h3>${a.title}</h3><span class="ver">${a.version}</span></div>
+            <p>${a.text}</p>
+            <p class="use"><b>Typical use:</b> ${a.use}</p>
+            <span class="cta">${a.cta}</span>
+          </div>
+        </a>`).join("");
+    }
 
-    // Footer and branding
+    const PAGES = ["tools", "simulators", "about", "contact"];
+
+    function navigateTo(page, updateHash = true) {
+      const target = PAGES.includes(page) ? page : "tools";
+
+      PAGES.forEach(p => {
+        const view = document.getElementById(`view-${p}`);
+        const navBtn = document.getElementById(`nav-${p}`);
+        const isCurrent = p === target;
+        if (view) view.hidden = !isCurrent;
+        if (navBtn) {
+          if (isCurrent) navBtn.setAttribute("aria-current", "page");
+          else navBtn.removeAttribute("aria-current");
+        }
+      });
+
+      if (updateHash && window.location.hash !== `#${target}`) {
+        history.replaceState(null, "", `#${target}`);
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+
+    renderCards(APPS, "grid-apps");
+    renderCards(SIMULATORS, "grid-simulators");
+
     document.getElementById("credit").textContent = `© ${CONFIG.year} ${CONFIG.owner}, ${CONFIG.affiliation}`;
     document.getElementById("contact-line").innerHTML = `Questions or feedback: <a href="mailto:${CONFIG.email}">${CONFIG.email}</a>`;
-    if (CONFIG.showPrivacyNote) document.getElementById("privacy").hidden = false;
-    else document.querySelector(".info").style.gridTemplateColumns = "repeat(2, 1fr)";
 
+    window.addEventListener("hashchange", () => {
+      const hashPage = window.location.hash.replace(/^#/, "");
+      navigateTo(hashPage, false);
+    });
+
+    const initialHash = window.location.hash.replace(/^#/, "");
+    navigateTo(PAGES.includes(initialHash) ? initialHash : "tools", false);
   </script>
 </body>
 </html>

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PAT Simulation: Impeller Speed vs. Granule d50 Particle Size</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { background-color: #f8f9fa; }
+  .card-header { font-weight: 600; }
+  .nav-tabs .nav-link.active { font-weight: 600; }
+  pre { background: #f4f6f8; padding: 12px; border-radius: 6px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="container py-4">
+
+  <h2 class="mb-4">PAT Simulation: Impeller Speed vs. Granule d50 Particle Size</h2>
+
+  <div class="row g-4">
+    <!-- Sidebar -->
+    <div class="col-lg-3">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">Process Controls</div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label">Random Seed:</label>
+            <input type="number" id="seed" class="form-control" value="42" min="1">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Number of Batches (n): <span id="nVal">15</span></label>
+            <input type="range" id="nBatches" class="form-range" min="5" max="50" step="1" value="15">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Impeller Speed Range (rpm):</label>
+            <div class="d-flex gap-2">
+              <input type="number" id="rpmMin" class="form-control" value="150" min="50" max="500">
+              <input type="number" id="rpmMax" class="form-control" value="450" min="50" max="500">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Process Variability / Noise (SD): <span id="sdVal">25</span> µm</label>
+            <input type="range" id="noiseSd" class="form-range" min="5" max="80" step="5" value="25">
+          </div>
+          <hr>
+          <button id="resample" class="btn btn-primary w-100">Regenerate Batch Data</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main panel -->
+    <div class="col-lg-9">
+      <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-data">Batch Data Log</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-plot">Dispersion Plot</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stats">Statistical Indicators</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ai">AI-Assisted Interpretation</button></li>
+      </ul>
+
+      <div class="tab-content bg-white p-3 border border-top-0 rounded-bottom shadow-sm">
+        <!-- Data -->
+        <div class="tab-pane fade show active" id="tab-data">
+          <div class="table-responsive" style="max-height: 500px; overflow:auto;">
+            <table class="table table-striped table-sm text-center" id="batchTable">
+              <thead class="table-dark">
+                <tr>
+                  <th>Batch_ID</th>
+                  <th>Impeller_Speed_rpm</th>
+                  <th>Granule_d50_µm</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Plot -->
+        <div class="tab-pane fade" id="tab-plot">
+          <canvas id="scatterChart" height="140"></canvas>
+        </div>
+
+        <!-- Stats -->
+        <div class="tab-pane fade" id="tab-stats">
+          <h5>Descriptive Statistics (Tendency & Spread)</h5>
+          <pre id="summaryStats"></pre>
+          <h5>Covariance Matrix</h5>
+          <pre id="covMatrix"></pre>
+          <h5>Correlation Matrix</h5>
+          <pre id="corMatrix"></pre>
+        </div>
+
+        <!-- AI -->
+        <div class="tab-pane fade" id="tab-ai">
+          <h5>Automated Prompt Generator for AI Interpretation</h5>
+          <p>Students can copy this auto-generated context prompt directly into an AI assistant (e.g., ChatGPT or Claude) to perform automated process control interpretation:</p>
+          <pre id="aiPrompt"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ---------- Utility: seeded RNG (Mulberry32) ----------
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+// Box-Muller per gaussiana
+function gaussian(rng) {
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+}
+
+// ---------- Stato globale ----------
+let resampleCounter = 0;
+let chart = null;
+
+// ---------- Lettura input ----------
+function getInputs() {
+  return {
+    seed: parseInt(document.getElementById('seed').value) || 42,
+    n: parseInt(document.getElementById('nBatches').value),
+    rpmMin: parseFloat(document.getElementById('rpmMin').value),
+    rpmMax: parseFloat(document.getElementById('rpmMax').value),
+    noiseSd: parseFloat(document.getElementById('noiseSd').value)
+  };
+}
+
+// ---------- Simulazione dati ----------
+// Modello fisico realistico:
+// - Impeller speed tipicamente 150-450 rpm in high-shear granulation.
+// - d50 aumenta con la velocità (granuli più densi e grandi fino a un plateau),
+//   con relazione logaritmica/saturazione: d50 = a * ln(rpm) + b
+//   in modo che per rpm 150 -> ~120 µm e rpm 450 -> ~400 µm.
+//   Nota: modelli reali mostrano un ottimo intermedio; qui si usa una relazione
+//   monotona crescente con saturazione per mantenere la didattica lineare/log.
+function generateData() {
+  const { seed, n, rpmMin, rpmMax, noiseSd } = getInputs();
+  const rng = mulberry32(seed + resampleCounter);
+
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    // rpm uniformi nel range scelto
+    let rpm = rpmMin + (rpmMax - rpmMin) * rng();
+    rpm = Math.round(rpm);
+
+    // Relazione realistica: d50 = k1 * ln(rpm) + k0
+    // Taratura: rpm=150 -> ~120 µm ; rpm=450 -> ~400 µm
+    // k1 = (400-120)/(ln(450)-ln(150)) = 280/1.0986 ≈ 254.9
+    // k0 = 120 - 254.9*ln(150) ≈ 120 - 254.9*5.0106 ≈ -1157.3
+    const k1 = 254.9;
+    const k0 = -1157.3;
+    let d50 = k1 * Math.log(rpm) + k0;
+
+    // rumore gaussiano
+    d50 += gaussian(rng) * noiseSd;
+
+    // clamp per rispettare il range 1-500 µm
+    d50 = Math.max(1, Math.min(500, d50));
+
+    rows.push({
+      id: `BAT-${String(i + 1).padStart(3, '0')}`,
+      rpm: rpm,
+      d50: Math.round(d50 * 100) / 100
+    });
+  }
+  // ordina per rpm per un plot più leggibile
+  rows.sort((a, b) => a.rpm - b.rpm);
+  return rows;
+}
+
+// ---------- Statistiche ----------
+function mean(arr) { return arr.reduce((a, b) => a + b, 0) / arr.length; }
+function variance(arr) {
+  const m = mean(arr);
+  return arr.reduce((a, b) => a + (b - m) ** 2, 0) / (arr.length - 1);
+}
+function stdev(arr) { return Math.sqrt(variance(arr)); }
+function covariance(x, y) {
+  const mx = mean(x), my = mean(y);
+  let s = 0;
+  for (let i = 0; i < x.length; i++) s += (x[i] - mx) * (y[i] - my);
+  return s / (x.length - 1);
+}
+function correlation(x, y) {
+  return covariance(x, y) / (stdev(x) * stdev(y));
+}
+function quantile(sorted, q) {
+  const pos = (sorted.length - 1) * q;
+  const base = Math.floor(pos);
+  const rest = pos - base;
+  if (sorted[base + 1] !== undefined) {
+    return sorted[base] + rest * (sorted[base + 1] - sorted[base]);
+  }
+  return sorted[base];
+}
+function summary(arr) {
+  const s = [...arr].sort((a, b) => a - b);
+  return {
+    Min: s[0],
+    '1st Qu.': quantile(s, 0.25),
+    Median: quantile(s, 0.5),
+    Mean: mean(arr),
+    '3rd Qu.': quantile(s, 0.75),
+    Max: s[s.length - 1]
+  };
+}
+function fmt(x, d = 4) { return Number(x).toFixed(d); }
+
+// ---------- Rendering ----------
+function renderAll() {
+  const data = generateData();
+  const rpms = data.map(d => d.rpm);
+  const d50s = data.map(d => d.d50);
+
+  // --- Tabella ---
+  const tbody = document.querySelector('#batchTable tbody');
+  tbody.innerHTML = data.map(r =>
+    `<tr><td>${r.id}</td><td>${r.rpm}</td><td>${r.d50.toFixed(2)}</td></tr>`
+  ).join('');
+
+  // --- Plot ---
+  renderPlot(rpms, d50s);
+
+  // --- Stats ---
+  const sRpm = summary(rpms);
+  const sD50 = summary(d50s);
+  let summaryText = '                 Impeller_Speed_rpm   Granule_d50_µm\n';
+  const keys = ['Min', '1st Qu.', 'Median', 'Mean', '3rd Qu.', 'Max'];
+  keys.forEach(k => {
+    summaryText += `${k.padEnd(12)} ${String(fmt(sRpm[k], 2)).padStart(12)} ${String(fmt(sD50[k], 2)).padStart(14)}\n`;
+  });
+  document.getElementById('summaryStats').textContent = summaryText;
+
+  const covVal = covariance(rpms, d50s);
+  document.getElementById('covMatrix').textContent =
+    `                          Impeller_Speed_rpm   Granule_d50_µm\n` +
+    `Impeller_Speed_rpm        ${fmt(variance(rpms), 4).padStart(12)}        ${fmt(covVal, 4).padStart(12)}\n` +
+    `Granule_d50_µm            ${fmt(covVal, 4).padStart(12)}        ${fmt(variance(d50s), 4).padStart(12)}`;
+
+  const rVal = correlation(rpms, d50s);
+  document.getElementById('corMatrix').textContent =
+    `                          Impeller_Speed_rpm   Granule_d50_µm\n` +
+    `Impeller_Speed_rpm        ${fmt(1, 4).padStart(12)}        ${fmt(rVal, 4).padStart(12)}\n` +
+    `Granule_d50_µm            ${fmt(rVal, 4).padStart(12)}        ${fmt(1, 4).padStart(12)}`;
+
+  // --- AI prompt ---
+  document.getElementById('aiPrompt').textContent =
+`Act as a Process Analytical Technology (PAT) expert in pharmaceutical wet granulation.
+
+I simulated data for ${data.length} production batches:
+- Variable 1 (CPP): Impeller Speed (rpm)
+- Variable 2 (CQA): Granule d50 Particle Size (µm)
+
+Calculated Metrics:
+- Covariance: ${fmt(covVal, 4)}
+- Pearson Correlation Coefficient (r): ${fmt(rVal, 4)}
+
+Task:
+1. Evaluate whether this correlation is strong enough to establish a Quality by Design (QbD) operational envelope for the high-shear granulation process.
+2. Explain how process noise (SD = ${getInputs().noiseSd} µm) impacts the predictability of the target granule d50 particle size.
+3. Provide a brief recommendation for in-line granulator control (e.g., impeller speed adjustment, wet massing endpoint).`;
+}
+
+// ---------- Chart.js scatter + regressione ----------
+function renderPlot(xs, ys) {
+  const points = xs.map((x, i) => ({ x: x, y: ys[i] }));
+
+  // regressione lineare
+  const mx = mean(xs), my = mean(ys);
+  let num = 0, den = 0;
+  for (let i = 0; i < xs.length; i++) {
+    num += (xs[i] - mx) * (ys[i] - my);
+    den += (xs[i] - mx) ** 2;
+  }
+  const slope = den === 0 ? 0 : num / den;
+  const intercept = my - slope * mx;
+
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+  const lineData = [
+    { x: xMin, y: slope * xMin + intercept },
+    { x: xMax, y: slope * xMax + intercept }
+  ];
+
+  if (chart) chart.destroy();
+  const ctx = document.getElementById('scatterChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'scatter',
+    data: {
+      datasets: [
+        {
+          label: 'Batch',
+          data: points,
+          backgroundColor: '#2c3e50',
+          pointRadius: 6,
+          pointHoverRadius: 8
+        },
+        {
+          label: 'Linear fit',
+          data: lineData,
+          type: 'line',
+          borderColor: '#e74c3c',
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        title: {
+          display: true,
+          text: 'Dispersion Plot: CPP (Impeller Speed) vs. CQA (Granule d50)',
+          font: { size: 16 }
+        },
+        legend: { position: 'bottom' }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Impeller Speed (rpm) [CPP]' },
+          min: Math.max(0, Math.min(...xs) - 20),
+          max: Math.max(...xs) + 20
+        },
+        y: {
+          title: { display: true, text: 'Granule d50 Particle Size (µm) [CQA]' },
+          min: 0,
+          max: 500
+        }
+      }
+    }
+  });
+}
+
+// ---------- Eventi ----------
+document.getElementById('nBatches').addEventListener('input', e => {
+  document.getElementById('nVal').textContent = e.target.value;
+  renderAll();
+});
+document.getElementById('noiseSd').addEventListener('input', e => {
+  document.getElementById('sdVal').textContent = e.target.value;
+  renderAll();
+});
+['seed', 'rpmMin', 'rpmMax'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderAll);
+});
+document.getElementById('resample').addEventListener('click', () => {
+  resampleCounter++;
+  renderAll();
+});
+
+// Init
+renderAll();
+</script>
+</body>
+</html>
